@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { model, scatter, solid } from '../engine/assets.ts';
+import { SUN, SUN_AT, SUN_BOX, Swarm, bake, model, scatter, solid, type Spot } from '../engine/assets.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Drift, type Bursts, type DriftKind } from '../engine/particles.ts';
 import { rng } from '../../../shared/rng.ts';
 
@@ -55,8 +56,13 @@ export class World {
   wind = 0;
   private readonly blades: THREE.Object3D[] = [];
   private readonly koi: THREE.Object3D[] = [];
-  private readonly clouds: THREE.Object3D[] = [];
-  private readonly lamps: THREE.Object3D[] = [];
+  private readonly clouds: { x: number; y: number; z: number; s: number }[] = [];
+  private cloudSet: Swarm | null = null;
+  private readonly lamps: { x: number; y: number; z: number }[] = [];
+  private lampSet: Swarm | null = null;
+  /** Hafif görünümde gizlenen ufak süsler */
+  private readonly decor: THREE.Object3D[] = [];
+  private readonly baked: THREE.Mesh[];
   private readonly flag: THREE.Mesh[] = [];
   private t = 0;
   private boomIn = 3;
@@ -68,15 +74,17 @@ export class World {
     this.sky();
     this.ground();
     const sun = new THREE.DirectionalLight(th.sun, th.sunI);
-    sun.position.set(-7, 12, 5);
-    sun.target.position.set(0, 0, -7);
+    sun.position.copy(SUN);
+    sun.target.position.copy(SUN_AT);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 34 });
+    Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 34 });
     sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.03;
     this.root.add(sun, sun.target, new THREE.HemisphereLight(th.amb[0], th.amb[1], th.ambI));
     this.markers();
     [this.sakura, this.yayla, this.kar, this.festival][index]!.call(this);
+    this.baked = bake(this.root, new Set([...this.blades, ...this.koi]));
+    this.update(0, null);
   }
 
   private sky(): void {
@@ -101,15 +109,9 @@ export class World {
     this.root.add(m);
     if (!th.night) {
       const r = rng(5 + this.index);
-      for (let i = 0; i < 11; i++) {
-        const c = model('cloud');
-        const s = 3 + r() * 4;
-        c.scale.set(s, s, s);
-        c.position.set(r() * 190 - 95, 24 + r() * 26, -85 - r() * 35);
-        c.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = cloudMat; o.castShadow = o.receiveShadow = false; } });
-        this.clouds.push(c);
-        this.root.add(c);
-      }
+      for (let i = 0; i < 11; i++) { const s = 3 + r() * 4; this.clouds.push({ s, x: r() * 190 - 95, y: 24 + r() * 26, z: -85 - r() * 35 }); }
+      this.cloudSet = new Swarm('cloud', this.clouds.length, () => cloudMat);
+      this.root.add(this.cloudSet.obj);
     }
   }
 
@@ -127,10 +129,10 @@ export class World {
 
   /** 10 metrede bir uzaklık tabelası ve rüzgâr bayrakları */
   private markers(): void {
+    const white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 });
+    const lines: THREE.BufferGeometry[] = [];
     for (let d = 10; d <= 50; d += 10) {
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.14), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }));
-      line.rotation.x = -Math.PI / 2;
-      line.position.set(0, 0.02, -d);
+      lines.push(new THREE.PlaneGeometry(9, 0.14).rotateX(-Math.PI / 2).translate(0, 0.02, -d));
       const tex = pixelTex(13, 9, (g) => {
         g.fillStyle = '#fff6e0'; g.fillRect(0, 0, 13, 9);
         g.fillStyle = '#7a4a35'; g.strokeStyle = '#7a4a35';
@@ -142,8 +144,9 @@ export class World {
       sign.position.set(-5.9, 0.55 + 0.45 * s, -d);
       const post = solid(new THREE.BoxGeometry(0.12, 0.7, 0.1), '#8a5a3c');
       post.position.set(-5.9, 0.35, -d - 0.06);
-      this.root.add(line, sign, post);
+      this.root.add(sign, post);
     }
+    this.root.add(new THREE.Mesh(mergeGeometries(lines), white));
     for (const [x, z] of [[4.9, -9], [5.4, -24], [5.8, -40]] as const) {
       const pole = solid(new THREE.CylinderGeometry(0.05, 0.06, 3, 6), '#fff6e0');
       pole.position.set(x, 1.5, z);
@@ -172,14 +175,24 @@ export class World {
     return Array.from({ length: n }, (_, i) => ({ x: ((i + 0.5) / n * 2 - 1) * w + (r() - 0.5) * 4, z: -(z0 + r() * (z1 - z0)), s: s0 + r() * (s1 - s0), r: r() * 6.28 }));
   }
 
+  /** Ağaçlar: 34 metreden uzaktakiler sade modelle çizilir */
+  private trees(name: string, spots: Spot[]): void {
+    this.root.add(scatter(name, spots.filter((p) => p.z > -34)), scatter(`${name}far`, spots.filter((p) => p.z <= -34)));
+  }
+  /** Ot ve çiçek: gölge düşürmez, hafif görünümde gizlenir */
+  private small(name: string, spots: Spot[]): void {
+    const g = scatter(name, spots, false);
+    this.decor.push(g);
+    this.root.add(g);
+  }
   private sakura(): void {
+    this.trees('sakura0', [...this.around(1, 9, 8, 20, 8, 56, 1.2, 1.9), ...this.back(2, 8, 48, 60, 74, 1.7, 2.6)]);
+    this.trees('sakura1', [...this.around(3, 8, 8, 22, 6, 58, 1.2, 1.8), ...this.back(4, 7, 52, 62, 78, 1.7, 2.6)]);
+    this.small('flower0', this.around(6, 40, 5, 11, 3, 40, 0.9, 1.4));
+    this.small('flower1', this.around(7, 40, 5, 11, 3, 40, 0.9, 1.4));
+    this.small('grass', this.around(8, 90, 4.8, 14, 2, 46, 0.8, 1.5));
     this.root.add(
-      scatter('sakura0', [...this.around(1, 9, 8, 20, 8, 56, 1.2, 1.9), ...this.back(2, 8, 48, 60, 74, 1.7, 2.6)]),
-      scatter('sakura1', [...this.around(3, 8, 8, 22, 6, 58, 1.2, 1.8), ...this.back(4, 7, 52, 62, 78, 1.7, 2.6)]),
       scatter('bush', this.around(5, 26, 5.8, 14, 5, 58, 0.8, 1.6)),
-      scatter('flower0', this.around(6, 40, 5, 11, 3, 40, 0.9, 1.4)),
-      scatter('flower1', this.around(7, 40, 5, 11, 3, 40, 0.9, 1.4)),
-      scatter('grass', this.around(8, 90, 4.8, 14, 2, 46, 0.8, 1.5)),
       scatter('fence', Array.from({ length: 22 }, (_, i) => ({ x: i % 2 ? 6.6 : -6.6, z: -5 - Math.floor(i / 2) * 2.05, r: Math.PI / 2 }))),
     );
     this.put('house', -13.5, -27, 1.8, 0.85); this.put('house2', 14, -36, 1.9, -0.8); this.put('house', 12, -56, 1.8, -0.4);
@@ -190,12 +203,12 @@ export class World {
     for (let i = 0; i < 3; i++) this.koi.push(this.put(`koifish${i}`, 9.1, -21, 1.5, 0, 6.6 - i * 1.1));
   }
   private yayla(): void {
+    this.trees('tree', [...this.around(3, 11, 9, 26, 10, 60, 1.2, 2), ...this.back(4, 9, 60, 62, 76, 1.7, 2.6)]);
+    this.small('grass', this.around(8, 150, 4.8, 18, 2, 55, 0.9, 1.9));
+    this.small('flower0', this.around(6, 70, 5, 16, 3, 50, 0.9, 1.6));
+    this.small('flower2', this.around(7, 70, 5, 16, 3, 50, 0.9, 1.6));
     this.root.add(
       scatter('hill', [...this.back(1, 9, 95, 78, 105, 2, 3.8)]),
-      scatter('tree', [...this.around(3, 11, 9, 26, 10, 60, 1.2, 2), ...this.back(4, 9, 60, 62, 76, 1.7, 2.6)]),
-      scatter('grass', this.around(8, 150, 4.8, 18, 2, 55, 0.9, 1.9)),
-      scatter('flower0', this.around(6, 70, 5, 16, 3, 50, 0.9, 1.6)),
-      scatter('flower2', this.around(7, 70, 5, 16, 3, 50, 0.9, 1.6)),
       scatter('rock', this.around(9, 12, 6, 16, 6, 55, 0.8, 1.7)),
       scatter('bush', this.around(5, 16, 6.5, 18, 5, 58, 0.8, 1.6)),
     );
@@ -219,10 +232,10 @@ export class World {
     this.put('snowman', 8.3, -12, 0.9, -0.7, 0.9); this.put('snowman', -8.6, -22, 1.2, 0.6, 1.2);
   }
   private festival(): void {
+    this.trees('maple', [...this.around(1, 14, 10, 24, 8, 60, 1.3, 2.1), ...this.back(2, 13, 56, 62, 76, 1.8, 2.8)]);
+    this.small('grass', this.around(8, 60, 4.8, 14, 2, 46, 0.8, 1.5));
     this.root.add(
-      scatter('maple', [...this.around(1, 14, 10, 24, 8, 60, 1.3, 2.1), ...this.back(2, 13, 56, 62, 76, 1.8, 2.8)]),
       scatter('bush', this.around(5, 18, 6.5, 14, 5, 58, 0.8, 1.5)),
-      scatter('grass', this.around(8, 60, 4.8, 14, 2, 46, 0.8, 1.5)),
       scatter('stonelampon', Array.from({ length: 8 }, (_, i) => ({ x: i % 2 ? 6 : -6, z: -8 - Math.floor(i / 2) * 11, s: 1.25 }))),
     );
     this.put('stall', -8.8, -16, 1.5, 1.0); this.put('stall', 8.8, -20, 1.5, -1.0); this.put('stall', -9.4, -31, 1.6, 0.9); this.put('stall', 9.6, -36, 1.6, -0.9);
@@ -230,21 +243,30 @@ export class World {
     for (const z of [-13, -30, -48]) {
       for (let i = 0; i < 8; i++) {
         const f = i / 7;
-        const o = this.put('lantern', -10 + f * 20, z, 0.42, 0, 8.6 + z * -0.035 - Math.sin(f * Math.PI) * 1.5);
-        o.traverse((m) => { const k = m as THREE.Mesh; if (k.isMesh) k.material = (k.material as THREE.Material).type === 'MeshBasicMaterial' ? lampMat : k.material; });
-        this.lamps.push(o);
+        this.lamps.push({ x: -10 + f * 20, y: 8.6 + z * -0.035 - Math.sin(f * Math.PI) * 1.5, z });
       }
     }
+    this.lampSet = new Swarm('lantern', this.lamps.length, (m) => (m.type === 'MeshBasicMaterial' ? lampMat : m));
+    this.root.add(this.lampSet.obj);
   }
 
-  update(dt: number, bursts: Bursts): void {
+  /** Yavaş cihazlar için hafif görünüm */
+  light(on: boolean): void { for (const o of this.decor) o.visible = !on; this.drift.thin(on); }
+
+  update(dt: number, bursts: Bursts | null): void {
     this.t += dt;
     const t = this.t;
     this.drift.update(t, dt, this.wind + (this.index === 1 ? 2 : 0.6));
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (0.7 + Math.abs(this.wind) * 0.16) * (i % 2 ? 1 : 1.15); });
     this.koi.forEach((k, i) => { k.rotation.y = (this.wind < 0 ? Math.PI : 0) + Math.sin(t * 2 + i) * 0.22; k.rotation.z = Math.sin(t * 2.6 + i * 1.4) * 0.1; });
-    this.clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.25); if (c.position.x > 105) c.position.x = -105; });
-    this.lamps.forEach((l, i) => { l.rotation.z = Math.sin(t * 1.6 + i * 0.9) * 0.09; });
+    if (this.cloudSet) {
+      this.clouds.forEach((c, i) => { c.x += dt * (0.5 + (i % 3) * 0.25); if (c.x > 105) c.x = -105; this.cloudSet!.set(i, place.makeScale(c.s, c.s, c.s).setPosition(c.x, c.y, c.z)); });
+      this.cloudSet.flush();
+    }
+    if (this.lampSet) {
+      this.lamps.forEach((l, i) => { this.lampSet!.set(i, place.makeRotationZ(Math.sin(t * 1.6 + i * 0.9) * 0.09).scale(third).setPosition(l.x, l.y, l.z)); });
+      this.lampSet.flush();
+    }
     const s = Math.min(1, Math.abs(this.wind) / 5);
     this.flag.forEach((f, k) => {
       f.rotation.y = this.wind < 0 ? Math.PI : 0;
@@ -253,7 +275,7 @@ export class World {
       for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * (4 + s * 7) - p.getX(i) * 4 + k) * 0.13 * p.getX(i) * (0.35 + s));
       p.needsUpdate = true;
     });
-    if (this.theme.night) {
+    if (this.theme.night && bursts) {
       this.boomIn -= dt;
       if (this.boomIn < 0) {
         this.boomIn = 1.6 + Math.random() * 4;
@@ -264,6 +286,8 @@ export class World {
   }
 
   dispose(): void {
+    for (const m of this.baked) m.geometry.dispose();
+    this.drift.obj.geometry.dispose();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if ((m as unknown as THREE.InstancedMesh).isInstancedMesh) (m as unknown as THREE.InstancedMesh).dispose();
@@ -272,6 +296,7 @@ export class World {
     });
   }
 }
+const place = new THREE.Matrix4(), third = new THREE.Vector3(0.42, 0.42, 0.42);
 /** Süs fenerleri hedef fenerlerden ayrılsın diye soluk mordur */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#8f9cff' });
 const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });

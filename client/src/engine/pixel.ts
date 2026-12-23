@@ -7,9 +7,11 @@ export class PixelRenderer {
   private readonly quad: THREE.Mesh;
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly mat: THREE.ShaderMaterial;
-  /** Gölge kaç karede bir yenilenir. Yavaş cihazda ana döngü artırır. */
+  /** Gölge kaç karede bir yenilenir. Yavaş cihazda artar. */
   shadowEvery = 2;
   private frame = 0;
+  /** Resmin hedef satır sayısı: azalınca pikseller büyür */
+  rows = 290;
   w = 480;
   h = 270;
 
@@ -54,7 +56,7 @@ export class PixelRenderer {
 
   resize(cssW: number, cssH: number): void {
     const dpr = window.devicePixelRatio || 1;
-    const k = Math.max(1, Math.round((cssH * dpr) / 290));
+    const k = Math.max(1, Math.round((cssH * dpr) / this.rows));
     this.w = Math.ceil((cssW * dpr) / k);
     this.h = Math.ceil((cssH * dpr) / k);
     this.gl.setSize(this.w, this.h, false);

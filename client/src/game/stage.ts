@@ -13,10 +13,10 @@ export const SPOTS = [V(-1.75, 0, -4.6), V(1.75, 0, -4.6)];
 
 export type CamMode = 'aim' | 'menu' | 'pick' | 'versus' | 'result' | 'follow';
 interface Flying {
-  seat: number; shot: Shot; wind: number; at: number; hit: Impact; obj: THREE.Object3D; from: THREE.Vector3; done: boolean;
+  seat: number; shot: Shot; wind: number; at: number; hit: Impact; obj: THREE.Object3D; from: THREE.Vector3; done: boolean; green: boolean;
   onHit?: (h: Impact) => void;
 }
-interface View { t: Target; obj: THREE.Group; shake: number; hp: number; dead: boolean }
+interface View { t: Target; obj: THREE.Group; body: THREE.Object3D; tail: THREE.Object3D | null; legs: THREE.Object3D[]; shake: number; hp: number; dead: boolean }
 
 /** 3 boyutlu sahne: dünya, okçular, hedefler, oklar ve kamera. Oyun kurallarını bilmez. */
 export class Stage {
@@ -37,6 +37,7 @@ export class Stage {
   flash = 0;
   shake = 0;
   time = 0;
+  private light = false;
   private readonly look = V(0, 1.2, -4);
   private readonly pos = V(0, 1.7, 0);
   private fov = 46;
@@ -55,6 +56,7 @@ export class Stage {
     if (this.world) { this.scene.remove(this.world.root); this.world.dispose(); }
     this.world = new World(i);
     this.scene.add(this.world.root);
+    this.world.light(this.light);
     this.scene.fog = new THREE.Fog(this.world.theme.sky[2], ...this.world.theme.fog);
     this.placeOwl(false);
   }
@@ -122,7 +124,7 @@ export class Stage {
       if (t.kind === 'daruma') { const m = solid(new THREE.CylinderGeometry(t.r * 0.8, t.r * 0.95, 1, 9), '#c98556'); m.name = 'table'; g.add(m); }
       if (t.kind === 'dango') stand(0, '#8a5a3c');
       this.scene.add(g);
-      this.targets.set(t.id, { t, obj: g, shake: 0, hp: t.hp ?? 1, dead: false });
+      this.targets.set(t.id, { t, obj: g, body, tail: g.getObjectByName('tail') ?? null, legs: g.children.filter((c) => c.name === 'post' || c.name === 'table'), shake: 0, hp: t.hp ?? 1, dead: false });
     }
     this.moveTargets(0);
   }
@@ -133,13 +135,12 @@ export class Stage {
       if (!v.obj.visible) continue;
       v.obj.position.set(p.x, p.y, p.z);
       v.shake = Math.max(0, v.shake - dt * 1.7);
-      const body = v.obj.getObjectByName('body')!;
+      const { body, tail } = v;
       const w = Math.sin(this.clock * 38) * v.shake * 0.16;
       body.rotation.x = -v.shake * 0.12 + (v.t.kind === 'gong' ? Math.sin(this.clock * 14) * v.shake * 0.35 : 0);
       body.rotation.z = w + (v.t.kind === 'kite' || v.t.kind === 'balloon' || v.t.kind === 'gold' || v.t.kind === 'lantern' ? Math.sin(this.clock * 1.8 + v.t.id) * 0.1 : 0);
-      const tail = v.obj.getObjectByName('tail');
       if (tail) tail.rotation.z = Math.sin(this.clock * 3 + v.t.id) * 0.35 - this.world.wind * 0.05;
-      for (const c of v.obj.children) {
+      for (const c of v.legs) {
         if (c.name === 'post') { const top = v.t.kind === 'gong' ? -v.t.r * 2 : v.t.kind === 'dango' ? -v.t.r * 2 : 0; const h = p.y + top; c.visible = h > 0.05; c.scale.y = Math.max(0.05, h); c.position.y = top - h / 2; if (v.t.kind !== 'gong') c.position.z = -0.12; }
         if (c.name === 'table') { const h = p.y - v.t.r * 0.95; c.scale.y = Math.max(0.05, h); c.position.y = -v.t.r * 0.95 - h / 2; }
       }
@@ -163,13 +164,13 @@ export class Stage {
 
   // --- oklar
   clearArrows(): void { for (const f of this.flying) f.obj.removeFromParent(); this.flying = []; this.follow = null; }
-  fire(seat: number, shot: Shot, wind: number, at: number, hit: Impact, onHit?: (h: Impact) => void, cinema = false): void {
+  fire(seat: number, shot: Shot, wind: number, at: number, hit: Impact, onHit?: (h: Impact) => void, cinema = false, green = false): void {
     const a = this.archers[seat];
     const obj = model('arrow');
     obj.scale.setScalar(1.15);
     this.scene.add(obj);
     a?.release();
-    const f: Flying = { seat, shot, wind, at, hit, obj, from: a ? a.muzzle() : V(0, 1.2, -4), done: false, onHit };
+    const f: Flying = { seat, shot, wind, at, hit, obj, from: a ? a.muzzle() : V(0, 1.2, -4), done: false, green, onHit };
     this.flying.push(f);
     if (cinema) { this.follow = f; this.mode = 'follow'; }
     const stuck = this.flying.filter((x) => x.done);
@@ -193,7 +194,9 @@ export class Stage {
       f.obj.position.copy(p);
       const d = p.clone().sub(q);
       if (d.lengthSq() > 1e-8) f.obj.lookAt(p.clone().add(d));
-      if (Math.random() < 0.7) this.bursts.add(q, V(), f.seat ? '#bfe6ff' : '#fff6c8', 0.22, 2, 0, 0);
+      // Yeşil atış ışıltılı iz bırakır
+      if (f.green) this.bursts.add(q, V(), Math.random() < 0.3 ? '#ffffff' : '#7dffab', 0.42, 3, 0, 0);
+      else if (Math.random() < 0.7) this.bursts.add(q, V(), f.seat ? '#bfe6ff' : '#fff6c8', 0.22, 2, 0, 0);
       if (this.time - f.at >= f.hit.t) {
         f.done = true;
         const v = this.targets.get(f.hit.id);
@@ -275,6 +278,8 @@ export class Stage {
     this.cam.updateProjectionMatrix();
   }
 
+  /** Yavaş cihazda: gölge seyrek, çözünürlük biraz düşük, ufak süsler gizli */
+  setLight(on: boolean): void { this.light = on; this.world.light(on); this.px.shadowEvery = on ? 6 : 2; this.px.rows = on ? 220 : 290; }
   resize(w: number, h: number): void { this.px.resize(w, h); this.cam.aspect = w / h; }
   draw(): void { this.px.render(this.scene, this.cam, this.flash * 0.5); }
 }

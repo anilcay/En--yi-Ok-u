@@ -4,7 +4,8 @@ import { music, sfx } from '../engine/audio.ts';
 import { store } from '../store.ts';
 import { btn, h, icon, IC } from '../ui/dom.ts';
 import { BOWS, CHARS, LEVELS, WORLDS, starsFor, type Level } from '../../../shared/levels.ts';
-import { isLasting, posAt, shoot, type Impact, type Shot } from '../../../shared/sim.ts';
+import { loose, type Pull } from '../../../shared/meter.ts';
+import { isLasting, posAt, shoot, type Impact } from '../../../shared/sim.ts';
 
 export const SONG = ['koy', 'yayla', 'kar', 'fener'];
 
@@ -18,6 +19,7 @@ export class Solo implements Mode {
   private readonly need: number;
   private broken = 0;
   private used = 0;
+  private greens = 0;
   private points = 0;
   private state: 'ready' | 'play' | 'over' = 'ready';
   private hold = 0; // takip kamerası isabetten sonra ne kadar kalır
@@ -31,7 +33,7 @@ export class Solo implements Mode {
   private readonly goal = h('div', { class: 'box' });
   private readonly quiver = h('div', { class: 'box quiver' });
   private readonly count = h('div', { class: 'count' });
-  private readonly hand = h('div', { class: 'hand' }, h('i'), h('div', { class: 'box' }, 'Basılı tut, bırak!'));
+  private readonly hand = h('div', { class: 'hand' }, h('i'), h('div', { class: 'box' }, 'Basılı tut, yeşilde bırak!'));
 
   constructor(id: number, private readonly exit: (to: 'levels' | 'menu') => void) {
     const l = (this.l = LEVELS[id]!), st = app.stage, sh = app.shooter;
@@ -48,6 +50,7 @@ export class Solo implements Mode {
     const mid = zs[Math.floor(zs.length / 2)]!;
     st.aimFov = Math.min(33, Math.max(22, (2 * Math.atan(5.4 / mid) * 180) / Math.PI));
     sh.reset();
+    sh.green = l.green;
     sh.enabled = true;
     sh.ready = () => this.state === 'play' && !this.paused && st.mode === 'aim' && (!l.arrows || this.used < l.arrows);
     sh.onFire = (s) => this.fire(s);
@@ -83,11 +86,14 @@ export class Solo implements Mode {
     this.wind.set(l.wind[Math.min(this.used, l.wind.length - 1)]!);
   }
 
-  private fire(s: Shot): void {
+  private fire(p: Pull): void {
     const l = this.l, st = app.stage, wind = l.wind[Math.min(this.used, l.wind.length - 1)]!;
     this.hand.remove();
     const at = this.time;
-    const hit = shoot(s, wind, at, l.targets, (id, t) => !((this.dead.get(id) ?? Infinity) <= t));
+    const alive = (id: number, t: number) => !((this.dead.get(id) ?? Infinity) <= t);
+    const { shot: s, grade } = loose(p, l.green, wind, at, l.targets, alive, Math.random);
+    if (grade === 2) this.greens++;
+    const hit = shoot(s, wind, at, l.targets, alive);
     let kill = false;
     const g = l.targets.find((t) => t.id === hit.id);
     if (g && !isLasting(g.kind)) {
@@ -99,7 +105,7 @@ export class Solo implements Mode {
     const lastArrow = l.arrows > 0 && this.used === l.arrows;
     const finale = l.goal === 'temizle' && this.dead.size === this.need;
     const cinema = store.slow && l.goal !== 'sure' && hit.t > 0.3 && hit.id > 0 && (hit.pts >= 10 && !!g && g.kind === 'target' || lastArrow || finale);
-    st.fire(0, s, wind, at, hit, (h2) => this.land(h2, kill), cinema);
+    st.fire(0, s, wind, at, hit, (h2) => this.land(h2, kill), cinema, grade === 2);
     if (cinema) this.hold = 1;
     this.hud();
   }
@@ -134,7 +140,7 @@ export class Solo implements Mode {
 
   update(dt: number): void {
     const l = this.l, st = app.stage, sh = app.shooter;
-    this.hand.style.opacity = sh.drawing ? '0' : '1';
+    if (this.hand.isConnected) this.hand.style.opacity = sh.drawing ? '0' : '1';
     if (this.paused) { this.scale = 0; return; }
     const slow = st.mode === 'follow';
     this.scale += ((slow && st.inAir ? 0.36 : 1) - this.scale) * Math.min(1, dt * 14);
@@ -196,6 +202,7 @@ export class Solo implements Mode {
     app.show(h('div', { class: 'panel result' },
       h('h2', {}, n === 3 ? 'Muhteşem!' : n === 2 ? 'Çok iyi!' : n === 1 ? 'Geçtin!' : 'Olmadı, tekrar dene'),
       row, h('div', {}, need),
+      ...(this.greens ? [h('div', { style: 'color:var(--mint-d)' }, `${this.greens} yeşil atış`)] : []),
       ...(n < 3 ? [h('div', { class: 'muted' }, l.goal === 'temizle' ? (n ? `3 yıldız için ${l.stars[2]} ok artır` : 'Hepsini vurman gerek') : `${n + 1} yıldız için ${l.stars[n]} puan`)] : []),
       ...unlocked.map((u) => h('div', { class: 'box', style: 'justify-content:center;background:#ffeaa8' }, icon(IC.bow, '#ff5d86', '#fff'), `Açıldı: ${u}`)),
       ...(has ? [btn('Sonraki bölüm', () => { sfx.click(); app.to(new Solo(l.id + 1, this.exit)); }, 'pink')] : []),

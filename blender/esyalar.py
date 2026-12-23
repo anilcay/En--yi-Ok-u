@@ -230,26 +230,29 @@ def critters():
         w.done()
 
 
-def leafball(p, loc, r, cols, rnd, n=7):
-    p.ball(loc, (r, r, r * .82), cols[0], 12, 9)
+def leafball(p, loc, r, cols, rnd, n=7, far=False):
+    """far: uzakta görünen sade kopya. Rastgele sayılar aynı sırayla çekilir ki biçim değişmesin."""
+    p.ball(loc, (r, r, r * .82), cols[0], *((8, 5) if far else (12, 9)))
     for k in range(n):
         a, e = rnd.random() * math.tau, rnd.uniform(-.25, 1.1)
         q = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e) * .85)) * r * .82
-        p.ball(Vector(loc) + q, r * rnd.uniform(.36, .52), cols[1 + k % (len(cols) - 1)], 9, 7)
+        size = r * rnd.uniform(.36, .52)
+        if not far or k % 2 == 0:
+            p.ball(Vector(loc) + q, size * (1.12 if far else 1), cols[1 + k % (len(cols) - 1)], *((6, 4) if far else (9, 7)))
 
 
 def scenery():
-    for i, seed in enumerate((3, 8)):
+    for i, seed, far in ((0, 3, False), (1, 8, False), (0, 3, True), (1, 8, True)):
         rnd = random.Random(seed)
-        p = Part(f'sakura{i}')
+        p = Part(f'sakura{i}' + ('far' if far else ''))
         lean = .35 if i else -.2
-        p.lock([(0, 0, -.05), (lean * .2, 0, 1.0), (lean, 0, 2.2)], .30, '#7a4d4a', 1, 8, 6, .45)
+        p.lock([(0, 0, -.05), (lean * .2, 0, 1.0), (lean, 0, 2.2)], .30, '#7a4d4a', 1, *((5, 3) if far else (8, 6)), .45)
         for sx, z0, top in ((-1, 1.0, (-1.25, .1, 2.3)), (1, 1.25, (1.2, -.2, 2.5))):
-            p.lock([(lean * .4, 0, z0), (sx * .6, 0, z0 + .4), top], .14, '#7a4d4a', 1, 7, 5, .4)
+            p.lock([(lean * .4, 0, z0), (sx * .6, 0, z0 + .4), top], .14, '#7a4d4a', 1, *((4, 2) if far else (7, 5)), .4)
         cols = ('#ff9dbb', '#ffc2d4', '#ffb0c8', '#ffd9e4')
-        leafball(p, (lean, 0, 2.95), 1.05, cols, rnd, 9)
-        leafball(p, (-1.25, .1, 2.45), .72, cols, rnd, 6)
-        leafball(p, (1.25, -.2, 2.6), .78, cols, rnd, 6)
+        leafball(p, (lean, 0, 2.95), 1.05, cols, rnd, 9, far)
+        leafball(p, (-1.25, .1, 2.45), .72, cols, rnd, 6, far)
+        leafball(p, (1.25, -.2, 2.6), .78, cols, rnd, 6, far)
         p.done()
 
     def pine(name, cols, snow=False):
@@ -264,11 +267,12 @@ def scenery():
     pine('snowpine', ('#3d7f86', '#4f979a'), True)
 
     def tree(name, cols, seed):
-        rnd = random.Random(seed)
-        p = Part(name)
-        p.rod((0, 0, 0), (0, 0, 1.3), .19, .13, '#8a5a3c', 8)
-        leafball(p, (0, 0, 1.9), .95, cols, rnd, 9)
-        p.done()
+        for far in (False, True):
+            rnd = random.Random(seed)
+            p = Part(name + ('far' if far else ''))
+            p.rod((0, 0, 0), (0, 0, 1.3), .19, .13, '#8a5a3c', 5 if far else 8)
+            leafball(p, (0, 0, 1.9), .95, cols, rnd, 9, far)
+            p.done()
     tree('tree', ('#5fb85a', '#7fce66', '#6fc460', '#98dd74'), 5)
     tree('maple', ('#c9503f', '#f0803c', '#e0663a', '#ffae4d'), 6)
 

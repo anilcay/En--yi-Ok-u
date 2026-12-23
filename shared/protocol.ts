@@ -1,5 +1,6 @@
 /** Oyun ile maç sunucusu arasındaki mesajlar (JSON). */
 import type { RoundType } from './duel.ts';
+import type { Grade } from './meter.ts';
 
 export const CHAR_COUNT = 4;
 export const BOW_COUNT = 4;
@@ -47,7 +48,7 @@ export type ToServer =
   | { k: 'quick' } | { k: 'create' } | { k: 'join'; code: string } | { k: 'leave' }
   | { k: 'start' } | { k: 'bot' } | { k: 'again' }
   | { k: 'aim'; y: number; p: number; d: number }
-  | { k: 'shot'; n: number; y: number; p: number; w: number; t: number }
+  | { k: 'shot'; n: number; y: number; p: number; /** yayın gerili tutulduğu süre */ h: number; t: number }
   | { k: 'emote'; i: number }
   | { k: 'ping'; c: number };
 
@@ -57,7 +58,7 @@ export type ToClient =
   | { k: 'left' }
   | { k: 'error'; code: string; text: string }
   | { k: 'aim'; s: number; y: number; p: number; d: number }
-  | { k: 'shot'; s: number; n: number; y: number; p: number; w: number; t: number }
+  | { k: 'shot'; s: number; n: number; y: number; p: number; w: number; t: number; g: Grade }
   | { k: 'hit'; h: HitInfo; score: [number, number] }
   | { k: 'deny'; n: number }
   | { k: 'emote'; s: number; i: number }

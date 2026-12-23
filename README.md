@@ -17,6 +17,20 @@ Dosyalar `C:\Users\Win10\Desktop\Sporist` klasörüne konur. Başka yerdeyse: `n
 
 **Önce [docs/SPORIST-DEVIR.md](docs/SPORIST-DEVIR.md) okunmalı:** site kimliği ve maç sonucunun biçimi tahminle yazıldı, gerçek belgeyle karşılaştırılması gerekiyor.
 
+## Atış barı
+
+Yay gerilirken nişanın solundaki barda bir ibre gezer. Bırakıldığı yer okun isabetini belirler:
+
+- **Yeşil:** ok, nişan alınan yere yakın hedefe doğru yönelir (hatanın %60'ı düzelir)
+- **Sarı:** ok tam nişan alınan yere gider
+- **Dışarısı:** ok rastgele biraz saçılır
+
+Yeşil bölge ilerleyen dünyalarda daralır; online maçta iki oyuncuya da aynıdır. Kurallar ve ayar sayıları `shared/meter.ts` dosyasındadır, online maçta sonucu sunucu hesaplar.
+
+## Hız
+
+Oyun belirgin takılırsa kendiliğinden hafif görünüme geçer (seyrek gölge, büyük piksel, ot ve çiçek yok). Geçiş işe yaramazsa eski görünüme döner.
+
 ## Komutlar
 
 | Komut | Ne yapar |
@@ -24,7 +38,7 @@ Dosyalar `C:\Users\Win10\Desktop\Sporist` klasörüne konur. Başka yerdeyse: `n
 | `npm run dev` | Geliştirme. http://127.0.0.1:5180, her sekme ayrı oyuncu olur |
 | `npm run sporist` | Derler ve teslim dosyalarını koyar |
 | `npm run site` | `teslim/` dosyalarını taklit bir sitede açar (http://127.0.0.1:5200/?oyuncu=Ada) |
-| `npm test` | Fizik, bölüm ve maç sunucusu testleri |
+| `npm test` | Fizik, atış barı, bölüm, hız ve maç sunucusu testleri |
 | `npm run tip` | Tür denetimi |
 | `npm run modeller` | Blender ile modelleri yeniden üretir |
 

@@ -8,7 +8,11 @@ import { btn, h, icon, IC } from '../ui/dom.ts';
 import { Menu } from './menus.ts';
 import { makeRound, windFor, type RoundInfo } from '../../../shared/duel.ts';
 import { EMOTES, type HitInfo, type MatchView, type RoomView, type ToClient } from '../../../shared/protocol.ts';
+import { loose, scatterRng, type Grade, type Pull } from '../../../shared/meter.ts';
 import { isLasting, posAt, shoot, type Impact, type Shot } from '../../../shared/sim.ts';
+
+/** Aynı yazıyı her karede yeniden yazmak sayfayı boşuna yeniden düzenletir */
+const setText = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
 
 type Want = 'quick' | 'create' | 'join' | 'resume';
 
@@ -91,7 +95,7 @@ export class Online implements Mode {
         const t = m.text; Menu.open(); setTimeout(() => app.toast(t, 3500), 50); break;
       }
       case 'aim': this.foe = { y: m.y, p: m.p, d: m.d, at: performance.now() }; break;
-      case 'shot': if (this.info && this.spot(m.s) === 1) this.foeShot({ yaw: m.y, pitch: m.p, power: m.w }, m.n, m.t); break;
+      case 'shot': if (this.info && this.spot(m.s) === 1) this.foeShot({ yaw: m.y, pitch: m.p, power: m.w }, m.n, m.t, m.g); break;
       case 'hit': this.hit(m.h, m.score); break;
       case 'deny': this.used = Math.max(0, this.used - 1); this.hud(); break;
       case 'emote': this.emote(m.s, m.i); break;
@@ -196,7 +200,7 @@ export class Online implements Mode {
     st.archers.forEach((a) => a?.set('aim'));
     st.setCam('aim', true);
     st.aimFov = { hedef: 26, balon: 33, gezgin: 27, altin: 23 }[m.type];
-    sh.reset(); sh.enabled = true;
+    sh.reset(); sh.green = info.green; sh.enabled = true;
     this.used = m.shots[this.me]!;
     this.tick = -1;
     sh.ready = () => this.room?.phase === 'play' && net.state === 'on' && this.time >= 0 && this.time < info.time && (!info.arrows || this.used < info.arrows);
@@ -235,19 +239,20 @@ export class Online implements Mode {
   }
 
   private alive = (id: number, t: number): boolean => !((this.dead.get(id) ?? Infinity) <= t);
-  private fire(s: Shot): void {
+  private fire(p: Pull): void {
     const info = this.info!, t = this.time, n = this.used++;
     const w = windFor(info, n);
-    net.send({ k: 'shot', n, y: s.yaw, p: s.pitch, w: s.power, t });
-    app.stage.fire(0, s, w, t, shoot(s, w, t, info.targets, this.alive), (h2) => this.land(h2, true));
+    net.send({ k: 'shot', n, y: p.yaw, p: p.pitch, h: p.held, t });
+    const { shot: s, grade } = loose(p, info.green, w, t, info.targets, this.alive, scatterRng(this.room!.match!.seed, this.me, n));
+    app.stage.fire(0, s, w, t, shoot(s, w, t, info.targets, this.alive), (h2) => this.land(h2, true), false, grade === 2);
     this.hud();
   }
-  private foeShot(s: Shot, n: number, t: number): void {
+  private foeShot(s: Shot, n: number, t: number, grade: Grade): void {
     const info = this.info!, w = windFor(info, n);
     const a = app.stage.archers[1];
     if (a) { a.yaw = s.yaw; a.pitch = s.pitch; a.draw = 0; }
     this.foe.d = 0;
-    app.stage.fire(1, s, w, t, shoot(s, w, t, info.targets, this.alive), (h2) => this.land(h2, false));
+    app.stage.fire(1, s, w, t, shoot(s, w, t, info.targets, this.alive), (h2) => this.land(h2, false), false, grade === 2);
   }
   /** Okun ekranda ulaştığı an: yalnızca görüntü ve ses. Puanı sunucudan gelen `hit` yazar. */
   private land(hit: Impact, mine: boolean): void {
@@ -340,7 +345,7 @@ export class Online implements Mode {
   update(dt: number): void {
     const r = this.room, now = net.now(), st = app.stage;
     if (!r) { this.time += dt; return; }
-    if (r.phase === 'wait' && this.el.wait) this.el.wait.textContent = String(Math.max(0, Math.ceil((r.until - now) / 1000)));
+    if (r.phase === 'wait' && this.el.wait) setText(this.el.wait, String(Math.max(0, Math.ceil((r.until - now) / 1000))));
     const m = r.match, info = this.info;
     if (!m || !info || !this.el.duel) { this.time += dt; return; }
     // Raund saati sunucudan gelir; ölçüm düzeltmesi görüntüyü zıplatmasın diye yumuşak izlenir
@@ -348,7 +353,7 @@ export class Online implements Mode {
     this.time = Math.abs(want - this.time) > 0.25 ? want : this.time + dt + (want - this.time - dt) * 0.1;
     const t = this.time, left = Math.ceil(info.time - Math.max(0, t));
     if (r.phase === 'ready' || r.phase === 'play') {
-      this.el.clock!.textContent = String(Math.max(0, left));
+      setText(this.el.clock!, String(Math.max(0, left)));
       this.el.clock!.classList.toggle('hurry', r.phase === 'play' && left <= 5);
       const n = Math.ceil(-t);
       if (n !== this.tick && n <= 3 && n >= 0) {

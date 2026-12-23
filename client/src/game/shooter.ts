@@ -1,6 +1,8 @@
 import * as sfxm from '../engine/audio.ts';
-import { DRAW_TIME, G, MIN_POWER, PITCH_MAX, PITCH_MIN, RELOAD, YAW_MAX, speedOf, type Shot } from '../../../shared/sim.ts';
+import { gradeOf, powerOf, type Pull } from '../../../shared/meter.ts';
+import { G, MIN_POWER, PITCH_MAX, PITCH_MIN, RELOAD, YAW_MAX, speedOf } from '../../../shared/sim.ts';
 import { store } from '../store.ts';
+import { MeterView } from './meter.ts';
 import type { Stage } from './stage.ts';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -11,7 +13,9 @@ export class Shooter {
   enabled = false;
   /** Atış yapılabilir mi (ok var mı, süre var mı) */
   ready: () => boolean = () => true;
-  onFire: (s: Shot) => void = () => {};
+  onFire: (p: Pull) => void = () => {};
+  /** Atış barındaki yeşil bölgenin genişliği */
+  green = 0.14;
   onWeak: () => void = () => {};
   /** Nişan çizgisinde vurgulanan uzaklık (m) */
   distance = 20;
@@ -27,13 +31,17 @@ export class Shooter {
   private t = 0;
   private fresh = false;
   private shown = true;
+  private touch = false;
+  private inGreen = false;
+  private drawn = '';
+  private readonly meter = new MeterView();
 
   constructor(private readonly stage: Stage, el: HTMLElement, private readonly sight: HTMLCanvasElement) {
     this.g = sight.getContext('2d')!;
     el.addEventListener('pointerdown', (e) => {
       sfxm.unlock();
       if (!this.enabled || this.pid >= 0 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      this.pid = e.pointerId;
+      this.pid = e.pointerId; this.touch = e.pointerType === 'touch';
       try { el.setPointerCapture(e.pointerId); } catch { /* eski tarayıcı */ }
       this.last = { x: e.clientX, y: e.clientY };
       if (e.pointerType === 'mouse') this.mouse(e);
@@ -69,20 +77,23 @@ export class Shooter {
     this.yaw = clamp(x * 0.3 * store.sens, -YAW_MAX, YAW_MAX);
     this.pitch = clamp(0.07 + y * 0.19 * store.sens, PITCH_MIN, PITCH_MAX);
   }
-  reset(): void { this.yaw = 0; this.pitch = 0; this.kx = this.ky = 0; this.wait = 0; this.cancel(); }
-  get power(): number { return clamp(this.heldFor / DRAW_TIME, 0, 1); }
+  reset(): void { this.yaw = 0; this.pitch = 0; this.kx = this.ky = 0; this.wait = 0; this.meter.clear(); this.cancel(); }
+  get power(): number { return powerOf(this.heldFor); }
 
   private press(): void { if (this.drawing) return; this.fresh = true; }
   private release(): void {
     this.fresh = false;
     if (!this.drawing) return;
-    const p = this.power;
+    const held = this.heldFor;
     this.drawing = false; this.heldFor = 0;
-    if (p < MIN_POWER) { this.onWeak(); return; }
+    if (powerOf(held) < MIN_POWER) { this.onWeak(); return; }
     this.wait = RELOAD;
-    this.onFire({ yaw: this.stage.aim.yaw, pitch: this.stage.aim.pitch, power: p });
+    const { grade } = gradeOf(held, this.green);
+    this.meter.result(held, this.green);
+    this.onFire({ yaw: this.stage.aim.yaw, pitch: this.stage.aim.pitch, held });
     sfxm.sfx.shoot();
-    this.stage.shake = 0.35;
+    if (grade === 2) { sfxm.sfx.green(); if (this.touch && store.sfx > 0) navigator.vibrate?.(18); } else if (grade === 0) sfxm.sfx.sloppy();
+    this.stage.shake = grade === 2 ? 0.22 : 0.35;
   }
   cancel(): void { this.fresh = false; this.drawing = false; this.heldFor = 0; }
 
@@ -90,9 +101,16 @@ export class Shooter {
     this.t += dt;
     this.wait = Math.max(0, this.wait - dt);
     const can = this.enabled && this.ready();
-    if (this.fresh && can && this.wait === 0) { this.fresh = false; this.drawing = true; this.heldFor = 0; sfxm.sfx.draw(); }
+    if (this.fresh && can && this.wait === 0) { this.fresh = false; this.drawing = true; this.heldFor = 0; this.inGreen = false; this.meter.clear(); sfxm.sfx.draw(); }
     if (this.drawing && !can) this.cancel();
-    if (this.drawing) this.heldFor += dt;
+    this.meter.update(dt);
+    if (this.drawing) {
+      this.heldFor += dt;
+      // İbre yeşile girince kısık bir tık: göz hedefteyken de ritim tutulabilsin
+      const g = gradeOf(this.heldFor, this.green).grade === 2;
+      if (g && !this.inGreen) sfxm.sfx.ping();
+      this.inGreen = g;
+    }
     const has = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
     const sp = (this.drawing ? 0.11 : 0.24) * dt * store.sens;
     this.kx += (has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA')) * sp;
@@ -113,9 +131,13 @@ export class Shooter {
     const c = this.sight, g = this.g, dpr = Math.min(2, devicePixelRatio || 1), show = this.enabled && this.stage.mode === 'aim';
     if (show !== this.shown) { this.shown = show; c.style.display = show ? '' : 'none'; }
     if (!show) return;
-    // Yalnızca ekranın ortasındaki küçük alan çizilir (14rem kare)
+    // Yalnızca ekranın ortasındaki küçük alan çizilir (23 x 14,5 rem)
     const u = (parseFloat(document.documentElement.style.fontSize) / 16) * dpr;
-    const w = Math.round(224 * u), h = w;
+    const w = Math.round(368 * u), h = Math.round(232 * u);
+    // Boştayken değişen bir şey yoksa yeniden çizme
+    const sig = this.drawing || this.meter.showing ? '' : `${w}:${Math.round(this.distance)}:${this.stage.cam.fov.toFixed(1)}`;
+    if (sig && sig === this.drawn) return;
+    this.drawn = sig;
     if (c.width !== w) { c.width = w; c.height = h; }
     g.clearRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2, p = this.power, px = Math.max(1, Math.round(2 * u));
@@ -126,7 +148,7 @@ export class Shooter {
     };
     // Gerdikçe daralan dört köşe
     const r = (30 - 17 * p) * u, L = 5 * px, tired = this.heldFor > HOLD + 0.6;
-    const col = !this.drawing ? '#ffffff' : tired ? '#ff5d86' : p >= 1 ? '#ffd34d' : '#ffffff';
+    const col = !this.drawing ? '#ffffff' : this.inGreen ? '#8dffb0' : tired ? '#ff5d86' : '#ffffff';
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
       box(cx + sx * r - (sx < 0 ? 0 : L), cy + sy * r - (sy < 0 ? 0 : px), L, px, col);
       box(cx + sx * r - (sx < 0 ? 0 : px), cy + sy * r - (sy < 0 ? 0 : L), px, L, col);
@@ -144,5 +166,6 @@ export class Shooter {
       g.strokeStyle = '#3b2a4a'; g.lineWidth = 5 * u; g.strokeText(s, cx + lw + 8 * u, y); g.fillStyle = '#fff'; g.fillText(s, cx + lw + 8 * u, y);
     };
     mark(this.distance);
+    this.meter.draw(g, cx, cy, u, this.drawing ? this.heldFor : null, this.green);
   }
 }

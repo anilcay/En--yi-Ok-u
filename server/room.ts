@@ -1,7 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { ORDER, WINS_NEEDED, makeRound, windFor, type RoundInfo, type RoundType } from '../shared/duel.ts';
 import { QUICK_WAIT, RETURN_TIME, type HitInfo, type Phase, type RoomView, type Seat, type ToClient } from '../shared/protocol.ts';
-import { DRAW_TIME, MIN_POWER, PITCH_MAX, PITCH_MIN, RELOAD, YAW_MAX, isLasting, missDistance, shoot, type Impact, type Shot } from '../shared/sim.ts';
+import { loose, powerOf, scatterRng, type Pull } from '../shared/meter.ts';
+import { MIN_POWER, PITCH_MAX, PITCH_MIN, RELOAD, YAW_MAX, isLasting, missDistance, shoot, type Impact, type Shot } from '../shared/sim.ts';
 import { Bot } from './bot.ts';
 import type { Result } from './sporist.ts';
 
@@ -191,22 +192,24 @@ export class Room {
 
   // --- atış ve mesajlar
   /** Oyuncudan gelen atış. Sayıların geçerli olduğunu çağıran denetler; burada kurallar denetlenir. */
-  shot(seat: number, raw: Shot, at: number, now: number): boolean {
+  shot(seat: number, raw: Pull, at: number, now: number): boolean {
     const m = this.match, s = this.seats[seat];
     if (this.phase !== 'play' || !m || !s || m.doneAt) return false;
     const live = (now - m.start) / 1000;
     const t = Math.min(live + 0.1, Math.max(live - 0.35, at)); // gecikme payı sınırlı
     if (t < 0 || t > m.info.time || (m.info.arrows && m.shots[seat]! >= m.info.arrows)) return false;
-    if (Math.abs(raw.yaw) > YAW_MAX + 0.05 || raw.pitch < PITCH_MIN - 0.05 || raw.pitch > PITCH_MAX + 0.05 || raw.power < MIN_POWER || raw.power > 1) return false;
-    if (t - s.lastShot < RELOAD + raw.power * DRAW_TIME - 0.15) return false; // yay bu kadar çabuk gerilemez
+    if (Math.abs(raw.yaw) > YAW_MAX + 0.05 || raw.pitch < PITCH_MIN - 0.05 || raw.pitch > PITCH_MAX + 0.05 || powerOf(raw.held) < MIN_POWER) return false;
+    // Yay bu kadar çabuk gerilemez; tutma süresi raunttan ve son atıştan eski olamaz
+    if (t - s.lastShot < RELOAD + raw.held - 0.15 || raw.held > t + 0.25) return false;
     s.lastShot = t;
     const n = m.shots[seat]!;
     m.shots[seat]!++;
     const w = windFor(m.info, n);
-    const hit = shoot(raw, w, t, m.info.targets, this.alive);
-    if (m.type === 'altin') s.miss = missDistance(raw, w, m.info.targets[0]!, t);
-    m.pending.push({ seat, n, shot: raw, t, hit });
-    this.toAll({ k: 'shot', s: seat, n, y: raw.yaw, p: raw.pitch, w: raw.power, t });
+    const { shot, grade } = loose(raw, m.info.green, w, t, m.info.targets, this.alive, scatterRng(m.seed, seat, n));
+    const hit = shoot(shot, w, t, m.info.targets, this.alive);
+    if (m.type === 'altin') s.miss = missDistance(shot, w, m.info.targets[0]!, t);
+    m.pending.push({ seat, n, shot, t, hit });
+    this.toAll({ k: 'shot', s: seat, n, y: shot.yaw, p: shot.pitch, w: shot.power, t, g: grade });
     return true;
   }
   aim(u: User, y: number, p: number, d: number): void { const i = this.seatOf(u); if (this.playing) this.toOthers(i, { k: 'aim', s: i, y, p, d }); }

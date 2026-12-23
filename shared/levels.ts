@@ -17,6 +17,8 @@ export interface Level {
   /** puan/sure: gereken puan. temizle: kalması gereken ok. */
   stars: [number, number, number];
   targets: Target[];
+  /** Atış barındaki yeşil bölgenin genişliği. Dünyalar ilerledikçe daralır. */
+  green: number;
 }
 export const WORLDS = [
   { name: 'Sakura Köyü', sub: 'Temel atışlar' },
@@ -40,12 +42,12 @@ function rising(seed: number, kind: Kind, count: number, gap: number, far: [numb
   });
 }
 
-type Raw = Omit<Level, 'id' | 'world' | 'time' | 'targets'> & { time?: number; targets: () => Target[] };
+type Raw = Omit<Level, 'id' | 'world' | 'time' | 'targets' | 'green'> & { time?: number; targets: () => Target[] };
 const RAW: Raw[] = [
   // --- Sakura Köyü
-  { name: 'İlk Ok', hint: 'Basılı tut, yay gerilsin. Hedefe çevir ve bırak!', goal: 'puan', arrows: 3, wind: [0], stars: [8, 18, 25],
+  { name: 'İlk Ok', hint: 'Basılı tut, hedefe çevir. İbre yeşile gelince bırak!', goal: 'puan', arrows: 3, wind: [0], stars: [8, 18, 25],
     targets: () => [T('target', 0, 1.9, 14, 1)] },
-  { name: 'Daruma Rafı', hint: 'Üç darumayı da devir.', goal: 'temizle', arrows: 6, wind: [0], stars: [0, 2, 3],
+  { name: 'Daruma Rafı', hint: 'Yeşilde bırakılan ok hedefe yönelir. Üç darumayı da devir!', goal: 'temizle', arrows: 6, wind: [0], stars: [0, 2, 3],
     targets: () => [T('daruma', -2.2, 1.5, 16, 0.5), T('daruma', 0, 1.5, 16, 0.5), T('daruma', 2.2, 1.5, 16, 0.5)] },
   { name: 'Biraz Uzağa', hint: 'Ok uzakta alçalır. Pembe çizgi hedefin uzaklığını gösterir.', goal: 'puan', arrows: 3, wind: [0], stars: [9, 18, 24],
     targets: () => [T('target', 1.4, 2.2, 26, 1.1)] },
@@ -77,20 +79,20 @@ const RAW: Raw[] = [
     targets: () => [T('target', 0, 2, 25, 1.2, { mv: { ax: 3.6, per: 7 } })] },
   { name: 'Kalkan Nöbeti', hint: 'Kalkan çekilince at!', goal: 'puan', arrows: 4, wind: [-3, 3], stars: [10, 22, 31],
     targets: () => [T('shield', 0, 2.3, 22, 1.2, { mv: { ax: 3, per: 4.4 } }), T('target', 0, 2.3, 27, 1.15)] },
-  { name: 'Çifte Kızak', hint: 'İki hedef, bir süre. Hızlı ol!', goal: 'sure', arrows: 0, time: 32, wind: [3], stars: [50, 90, 130],
+  { name: 'Çifte Kızak', hint: 'İki hedef, bir süre. Hızlı ol!', goal: 'sure', arrows: 0, time: 32, wind: [3], stars: [50, 85, 120],
     targets: () => [T('target', 0, 1.9, 22, 1, { mv: { ax: 3.4, per: 6 } }), T('target', 0, 4.8, 32, 1.1, { mv: { ax: 4.4, per: 8, ph: 0.5 } })] },
   { name: 'Buz Devi', hint: 'Dev kardan adama beş isabet! Kalkanlara dikkat.', goal: 'temizle', arrows: 13, wind: [4, -4, 5, -5], stars: [0, 3, 5],
     targets: () => [T('snowman', 0, 2.6, 38, 2, { hp: 5 }), T('shield', 0, 2.2, 30, 1.1, { mv: { ax: 4, per: 5 } }), T('shield', 0, 4.2, 26, 0.9, { mv: { ax: 3.4, per: 4, ph: 0.5 } })] },
   // --- Fener Festivali
   { name: 'Fenerleri Yak', hint: 'Her fenere bir ok, gece aydınlansın.', goal: 'temizle', arrows: 9, wind: [-3, 3], stars: [0, 2, 4],
     targets: () => [-4, -2, 0, 2, 4].map((x, i) => T('lantern', x, 3 + (i % 2) * 1.2, 22 + ((i * 2) % 5) * 3, 0.6, { mv: { ax: 0.35, per: 3.4, ph: i / 5 } })) },
-  { name: 'Göğe Uçanlar', hint: 'Uçan fenerler gözden kaybolmadan yetiş.', goal: 'sure', arrows: 0, time: 32, wind: [-4], stars: [7, 12, 17],
+  { name: 'Göğe Uçanlar', hint: 'Uçan fenerler gözden kaybolmadan yetiş.', goal: 'sure', arrows: 0, time: 32, wind: [-4], stars: [7, 11, 15],
     targets: () => rising(20, 'lantern', 32, 0.9, [20, 32]) },
   { name: 'Gece Hedefi', hint: 'Uzak, hareketli ve rüzgârlı.', goal: 'puan', arrows: 4, wind: [5, -5], stars: [9, 19, 28],
     targets: () => [T('target', 0, 3, 36, 1.4, { mv: { ax: 3, ay: 0.4, per: 8 } })] },
   { name: 'Gong Korosu', hint: 'Üç gongun her biri iki isabet ister.', goal: 'temizle', arrows: 12, wind: [4, -4], stars: [0, 2, 4],
     targets: () => [T('gong', -4, 2.6, 26, 0.95, { hp: 2 }), T('gong', 0, 3.6, 34, 1.15, { hp: 2 }), T('gong', 4, 2.6, 26, 0.95, { hp: 2 }), T('shield', 0, 2.8, 22, 0.9, { mv: { ax: 4.6, per: 7 } })] },
-  { name: 'Festival Telaşı', hint: 'Fener 1, altın balon 3 puan. Süre az!', goal: 'sure', arrows: 0, time: 34, wind: [4], stars: [9, 16, 23],
+  { name: 'Festival Telaşı', hint: 'Fener 1, altın balon 3 puan. Süre az!', goal: 'sure', arrows: 0, time: 34, wind: [4], stars: [9, 16, 22],
     targets: () => [...rising(23, 'balloon', 20, 1.6, [18, 26]), ...rising(24, 'lantern', 18, 1.75, [24, 34])] },
   { name: 'En İyi Okçu', hint: 'Son sınav. Altı ok, sert rüzgâr, uzak hedef.', goal: 'puan', arrows: 6, wind: [6, -6, 8, -8, 7, -9], stars: [18, 32, 45],
     targets: () => [T('target', 0, 3.2, 42, 1.5, { mv: { ax: 2.6, per: 9 } }), T('shield', 0, 3, 34, 0.9, { mv: { ax: 4, per: 5 } })] },
@@ -98,7 +100,7 @@ const RAW: Raw[] = [
 
 export const LEVELS: Level[] = RAW.map((l, i) => {
   n = 0;
-  return { ...l, id: i, world: Math.floor(i / 6), time: l.time ?? 0, targets: l.targets() };
+  return { ...l, id: i, world: Math.floor(i / 6), time: l.time ?? 0, green: i ? [0.16, 0.14, 0.12, 0.1][Math.floor(i / 6)]! : 0.2, targets: l.targets() };
 });
 
 export function starsFor(l: Level, points: number, left: number, cleared: boolean): number {

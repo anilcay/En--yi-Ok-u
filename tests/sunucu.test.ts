@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import WebSocket from 'ws';
 import type { RoomView, ToClient } from '../shared/protocol.ts';
 import { makeRound, windFor } from '../shared/duel.ts';
+import { MID, SPEED } from '../shared/meter.ts';
 import { posAt, solve } from '../shared/sim.ts';
 
 // Sunucu gerçek hâliyle, ayrı bir süreçte çalışır. SPEED bekleme sürelerini kısaltır (raund süreleri aynı kalır).
@@ -43,7 +44,7 @@ class P {
   get seat(): number { return this.room!.seats.findIndex((s) => s?.id === this.id); }
   has(k: string): any { return this.msgs.find((m) => m.k === k); }
   /** Raundu oynar: her fırsatta hedefin ortasından `err` kadar şaşarak atar. */
-  auto(err: number): void {
+  auto(err: number, mark = MID): void {
     let last = -9;
     const it = setInterval(() => {
       const r = this.room, m = r?.match;
@@ -56,7 +57,7 @@ class P {
       if (!g) return;
       last = t;
       const s = solve(g, t, windFor(info, used));
-      this.send({ k: 'shot', n: used, y: s.yaw + err, p: s.pitch, w: 1, t });
+      this.send({ k: 'shot', n: used, y: s.yaw + err, p: s.pitch, h: mark / SPEED, t });
     }, 60);
     this.timers.push(it);
   }
@@ -109,7 +110,7 @@ test('oda: davet koduyla girilir, tam maç oynanır, iki taraf aynı sonucu gör
   c.send({ k: 'join', code: a.room!.code }); await until(() => c.has('error')?.code === 'dolu', 2000);
   b.send({ k: 'start' }); await new Promise((r) => setTimeout(r, 150)); assert.equal(a.room!.phase, 'wait'); // yalnız oda sahibi başlatır
   a.send({ k: 'start' });
-  a.auto(0); b.auto(0.02);
+  a.auto(0); b.auto(0.02, 0.7); // a yeşilde, b sarıda bırakır
   await until(() => a.room?.phase === 'end' && b.room?.phase === 'end', 100_000, 'maç sonu');
   assert.deepEqual(a.room!.match, b.room!.match);
   const m = a.room!.match!; assert.equal(m.winner, 0); assert.equal(m.wins[0], 2);
@@ -141,8 +142,9 @@ test('hızlı maç: bot girer, gerçek rakip gelince baştan başlar, kopan geri
   // kurallar: aynı anda ikinci atış ve çok hızlı atış reddedilir
   await new Promise((r) => setTimeout(r, 900));
   const t = (Date.now() + a.off - a.room!.match!.start) / 1000;
-  a.send({ k: 'shot', n: 0, y: 0, p: 0.05, w: 1, t }); a.send({ k: 'shot', n: 1, y: 0, p: 0.05, w: 1, t: t + 0.05 });
-  await until(() => a.has('deny'), 2000); assert.equal(a.msgs.filter((m) => m.k === 'shot' && m.s === a.seat && m.n < 9).length, 1);
+  a.send({ k: 'shot', n: 7, y: 0, p: 0.05, h: t + 2, t }); // raunttan uzun süre gerilmiş olamaz
+  a.send({ k: 'shot', n: 0, y: 0, p: 0.05, h: 0.8, t }); a.send({ k: 'shot', n: 1, y: 0, p: 0.05, h: 0.8, t: t + 0.05 });
+  await until(() => a.msgs.filter((m) => m.k === 'deny').length === 2, 2000); assert.equal(a.msgs.filter((m) => m.k === 'shot' && m.s === a.seat && m.n < 9).length, 1);
   // kopma ve dönüş
   const id = a.room!.match!.id;
   b.ws.terminate(); await until(() => a.room!.seats.some((s) => s && !s.online), 2000);

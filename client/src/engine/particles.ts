@@ -47,6 +47,7 @@ export class Drift {
     this.obj.frustumCulled = false;
   }
   private wx = 0;
+  thin(on: boolean): void { const g = this.obj.geometry; g.setDrawRange(0, Math.ceil(g.getAttribute('position').count * (on ? 0.4 : 1))); }
   update(t: number, dt: number, wind: number): void {
     this.wx += wind * 0.35 * dt;
     this.mat.uniforms.t!.value = t;
@@ -56,6 +57,8 @@ export class Drift {
 
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; life: number; g: number; drag: number }
 const MAX = 420;
+const paints = new Map<string, THREE.Color>();
+const paintOf = (c: string) => { let k = paints.get(c); if (!k) paints.set(c, (k = new THREE.Color(c))); return k; };
 /** Patlama, konfeti, havai fişek gibi anlık parçacıklar */
 export class Bursts {
   readonly obj: THREE.Points;
@@ -64,6 +67,7 @@ export class Bursts {
   private readonly col = new Float32Array(MAX * 3);
   private readonly siz = new Float32Array(MAX);
   private next = 0;
+  private dirty = true;
   constructor() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
@@ -80,8 +84,9 @@ export class Bursts {
     const i = this.next;
     this.next = (this.next + 1) % MAX;
     this.bits[i] = { p: p.clone(), v, life, g, drag };
-    new THREE.Color(color).toArray(this.col, i * 3);
+    paintOf(color).toArray(this.col, i * 3);
     this.siz[i] = size;
+    this.dirty = true;
   }
   boom(p: THREE.Vector3, colors: string[], n = 18, speed = 3, size = 3, g = 5, life = 0.7): void {
     for (let i = 0; i < n; i++) {
@@ -97,15 +102,22 @@ export class Bursts {
     }
   }
   update(dt: number): void {
-    this.bits.forEach((b, i) => {
-      if (!b) return;
+    let live = 0;
+    for (let i = 0; i < MAX; i++) {
+      const b = this.bits[i];
+      if (!b) continue;
+      live++;
       b.life -= dt;
-      if (b.life <= 0) { this.bits[i] = null; this.pos[i * 3 + 1] = -999; return; }
+      if (b.life <= 0) { this.bits[i] = null; this.pos[i * 3 + 1] = -999; continue; }
       b.v.y -= b.g * dt;
       b.v.multiplyScalar(Math.max(0, 1 - b.drag * dt));
       b.p.addScaledVector(b.v, dt);
       b.p.toArray(this.pos, i * 3);
-    });
-    for (const k of ['position', 'color', 'siz']) this.obj.geometry.getAttribute(k).needsUpdate = true;
+    }
+    // Uçuşan parça yoksa ne çizilir ne de ekran kartına yollanır
+    this.obj.visible = live > 0;
+    if (!live) return;
+    if (this.dirty) { this.dirty = false; for (const k of ['color', 'siz']) this.obj.geometry.getAttribute(k).needsUpdate = true; }
+    this.obj.geometry.getAttribute('position').needsUpdate = true;
   }
 }

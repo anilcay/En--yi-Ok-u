@@ -55,8 +55,8 @@ export class Hub {
         if (r && num(m.y) && num(m.p) && num(m.d)) r.aim(u, Math.max(-1, Math.min(1, m.y)), Math.max(-1, Math.min(1, m.p)), Math.max(0, Math.min(1, m.d)));
         return;
       case 'shot':
-        if (!r || !num(m.y) || !num(m.p) || !num(m.w) || !num(m.t)) return;
-        if (!r.shot(r.seatOf(u), { yaw: m.y, pitch: m.p, power: m.w }, m.t, now)) u.send({ k: 'deny', n: num(m.n) ? m.n : -1 });
+        if (!r || !num(m.y) || !num(m.p) || !num(m.h) || !num(m.t)) return;
+        if (!r.shot(r.seatOf(u), { yaw: m.y, pitch: m.p, held: m.h }, m.t, now)) u.send({ k: 'deny', n: num(m.n) ? m.n : -1 });
         return;
       case 'emote': if (r && this.chat && num(m.i) && Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length) r.emote(u, m.i, now); return;
       case 'ping': u.send({ k: 'pong', c: num(m.c) ? m.c : 0, now }); return;

@@ -2,6 +2,7 @@ import './ui/style.css';
 import { app, portraits } from './app.ts';
 import { loadAssets } from './engine/assets.ts';
 import { unlock, volume } from './engine/audio.ts';
+import { Pace } from './engine/pace.ts';
 import { PixelRenderer } from './engine/pixel.ts';
 import { Menu } from './game/menus.ts';
 import { Online } from './game/online.ts';
@@ -39,14 +40,14 @@ async function boot(): Promise<void> {
   const code = await site.room();
   // Davetle gelen ya da maç ortasında sayfayı yenileyen oyuncu doğrudan odaya girer
   if (code) Online.start('join', code.toUpperCase()); else Menu.open();
-  let last = performance.now(), slow = 0;
+  const pace = new Pace((on) => { app.stage.setLight(on); layout(); });
+  let last = performance.now();
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
+    if (now - last < 9.5) return; // 120 Hz ekranda da saniyede 60 kare yeter, pil ve ısı için
+    pace.tick(now - last);
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
-    // Kare süresi uzarsa gölgeler daha seyrek yenilenir
-    slow += ((dt > 0.024 ? 1 : 0) - slow) * 0.02;
-    px.shadowEvery = slow > 0.6 ? 6 : slow < 0.2 ? 2 : px.shadowEvery;
     app.mode?.update(dt);
     const m = app.mode!;
     app.shooter.update(m.scale === 0 ? 0 : dt);
