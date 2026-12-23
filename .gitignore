@@ -1,0 +1,13 @@
+node_modules/
+dist/
+teslim/
+.env
+*.log
+*.blend1
+__pycache__/
+.claude/
+# Sporist'in kendi dosyaları bu herkese açık depoya konmaz
+/sporist-dosyalari/
+mac-sunucusu.md
+sporist-sdk.js
+yeni-oyun-kurallari.md
