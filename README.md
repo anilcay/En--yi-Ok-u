@@ -55,7 +55,8 @@ Oyun belirgin takılırsa kendiliğinden hafif görünüme geçer (seyrek gölge
 | Ne | Kaynak | Lisans |
 |---|---|---|
 | Modeller, yüz çizimleri, kapak | Bu proje için Blender ve kodla yapıldı | Projeye ait |
-| Müzik ve sesler | Bu proje için kodla üretilir, ses dosyası yoktur | Projeye ait |
+| Menü ve düello müziği (`client/public/assets/muzik/`) | Proje sahibi Suno'nun ücretli sürümüyle üretti, döngüye uygun kesildi | Suno'nun ücretli abonelik şartları |
+| Bölüm müzikleri ve bütün sesler | Bu proje için kodla üretilir, ses dosyası yoktur | Projeye ait |
 | Yazı tipi Jersey 15 | The Soft Type Project Authors, [Google Fonts](https://fonts.google.com/specimen/Jersey+15) | SIL OFL 1.1 |
 | three.js | [threejs.org](https://threejs.org) | MIT |
 | ws | [github.com/websockets/ws](https://github.com/websockets/ws) | MIT |

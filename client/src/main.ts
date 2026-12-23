@@ -1,7 +1,7 @@
 import './ui/style.css';
 import { app, portraits } from './app.ts';
 import { loadAssets } from './engine/assets.ts';
-import { unlock, volume } from './engine/audio.ts';
+import { preload, unlock, volume } from './engine/audio.ts';
 import { Pace } from './engine/pace.ts';
 import { PixelRenderer } from './engine/pixel.ts';
 import { Menu } from './game/menus.ts';
@@ -57,6 +57,7 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(frame);
   site.ready();
+  void preload('menu').catch(() => {}); // oyun açıldıktan sonra arkadan iner
 }
 boot().catch((e: unknown) => {
   console.error(e);

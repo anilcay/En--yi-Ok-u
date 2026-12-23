@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { app, HitCard, praise, quiver, WindBox, type Mode, type Pops } from '../app.ts';
-import { music, sfx } from '../engine/audio.ts';
+import { music, preload, sfx } from '../engine/audio.ts';
 import { net, type NetState } from '../net.ts';
 import { site } from '../sporist.ts';
 import { store } from '../store.ts';
@@ -48,6 +48,7 @@ export class Online implements Mode {
   private begin(want: Want, code: string): void {
     this.want = want; this.code = code; this.room = null; this.view = ''; this.key = ''; this.matchId = '';
     app.shooter.enabled = false;
+    void preload('duel').catch(() => {});
     net.onMessage = (m) => this.on(m);
     net.onState = (s) => this.net(s);
     if (net.state === 'on') this.ask(); else { this.waiting('Bağlanılıyor…'); net.open(); }

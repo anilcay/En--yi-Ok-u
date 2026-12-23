@@ -1,4 +1,4 @@
-/** Bütün sesler ve müzik burada kodla üretilir; dışarıdan ses dosyası yoktur. */
+/** Sesler ve bölüm müzikleri burada kodla üretilir. Menü ve düello müziği hazır dosyadır (bkz. FILES). */
 type Wave = OscillatorType;
 let ctx: AudioContext | null = null;
 let mus: GainNode, fx: GainNode, noise: AudioBuffer;
@@ -17,6 +17,7 @@ export function unlock(): void {
     volume(vol.music, vol.sfx);
     next = ctx.currentTime + 0.1;
     setInterval(schedule, 60);
+    if (FILES[name]) void playFile(name);
   }
   if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
 }
@@ -88,11 +89,58 @@ const SONGS: Record<string, Song> = {
     a: '9.99 7.9. a.97 5... 8.88 6.8. 9.7. 4... ', b: 'c.cb 9.b. a.9a 7... 8.9b 8.6. b... b... ' },
 };
 let song: Song | null = null, step = 0, next = 0, name = '';
-export function music(n: string): void { if (n === name) return; name = n; song = SONGS[n] ?? null; step = 0; if (ctx) next = ctx.currentTime + 0.12; }
+export function music(n: string): void {
+  if (n === name) return;
+  name = n; song = SONGS[n] ?? null; step = 0;
+  stopFile();
+  if (FILES[n]) void playFile(n);
+  if (ctx) next = ctx.currentTime + 0.12;
+}
+
+// --- hazır müzik dosyaları. Giriş bir kez çalar, sonra from-to arası (tam ölçü) döner.
+// Dosyanın sonunda döngü başının kopyası durur; mp3'ün başa eklediği sessizlik bu yüzden dönüşü bozmaz.
+const FILES: Record<string, { from: number; to: number; gain: number }> = {
+  menu: { from: 3.65498, to: 40.21798, gain: 1 },
+  duel: { from: 5.07998, to: 63.75798, gain: 1 },
+};
+const loads = new Map<string, Promise<ArrayBuffer>>();
+const failed = new Set<string>(); // inmeyen müziğin yerine kodla üretilen çalar
+let playing: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+export function preload(n: string): Promise<ArrayBuffer> {
+  let p = loads.get(n);
+  if (!p) {
+    p = fetch(`assets/muzik/${n}.mp3`).then((r) => { if (!r.ok) throw new Error(`müzik ${r.status}`); return r.arrayBuffer(); });
+    p.catch(() => loads.delete(n)); // sonraki sefer yeniden dene
+    loads.set(n, p);
+  }
+  return p;
+}
+function stopFile(): void {
+  if (!ctx || !playing) return;
+  const { src, g } = playing, t = ctx.currentTime;
+  g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.35);
+  src.stop(t + 0.4);
+  playing = null;
+}
+async function playFile(n: string): Promise<void> {
+  if (!ctx) { void preload(n).catch(() => {}); return; } // ilk dokunuşta unlock yeniden çağırır
+  failed.delete(n);
+  try {
+    // Çözülmüş hâli çok yer tuttuğu için saklanmaz, yalnızca küçük dosya saklanır
+    const buf = await ctx.decodeAudioData((await preload(n)).slice(0));
+    if (name !== n || playing) return;
+    const f = FILES[n]!, src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; src.loop = true; src.loopStart = f.from; src.loopEnd = f.to;
+    g.gain.value = f.gain;
+    src.connect(g).connect(mus);
+    src.start();
+    playing = { src, g };
+  } catch (e) { console.warn('Müzik açılamadı, yedeği çalıyor', e); failed.add(n); }
+}
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 const deg = (key: number, d: number) => key + MAJ[((d % 7) + 7) % 7]! + 12 * Math.floor(d / 7);
 function schedule(): void {
-  if (!ctx || !song || ctx.state !== 'running' || vol.music === 0) { if (ctx) next = ctx.currentTime + 0.1; return; }
+  if (!ctx || !song || ctx.state !== 'running' || vol.music === 0 || (FILES[name] && !failed.has(name))) { if (ctx) next = ctx.currentTime + 0.1; return; }
   const s = song, e = 60 / s.bpm / 2;
   while (next < ctx.currentTime + 0.2) {
     const at = Math.max(0, next - ctx.currentTime), i = step % 128;

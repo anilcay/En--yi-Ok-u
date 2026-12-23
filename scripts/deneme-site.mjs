@@ -11,7 +11,7 @@ import { extname, join, normalize } from 'node:path';
 const PORT = Number(process.env.PORT ?? 5200), WS = PORT + 1, GAME = 'en-iyi-okcu', SECRET = randomBytes(24).toString('hex');
 const root = join('teslim', 'public', 'games', GAME);
 if (!existsSync(root)) { console.error('Önce "npm run sporist" çalıştır.'); process.exit(1); }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 // Site sıkı güvenlik başlığı kullansa da oyun çalışmalı
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'self'";
 const SDK = `(() => { const q = new URLSearchParams(location.search), who = q.get('oyuncu') || 'Misafir'; const log = (window.sdkLog = []);
