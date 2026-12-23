@@ -55,7 +55,7 @@ class Net {
       try { ws = new WebSocket(url); } catch { done(0); return; }
       this.ws = ws;
       const giveUp = setTimeout(() => { if (this.state !== 'on') ws.close(); }, 9000);
-      ws.onopen = () => ws.send(JSON.stringify({ k: 'hello', ticket, char: store.char, bow: store.bow } satisfies ToServer));
+      ws.onopen = () => ws.send(JSON.stringify({ k: 'hello', ticket, guest: site.guestKey(), char: store.char, bow: store.bow } satisfies ToServer));
       ws.onmessage = (e) => {
         if (run !== this.run) return;
         const m = JSON.parse(String(e.data)) as ToClient;

@@ -44,7 +44,7 @@ export interface RoomView {
 }
 
 export type ToServer =
-  | { k: 'hello'; ticket: string; char: number; bow: number }
+  | { k: 'hello'; ticket: string; /** misafirin geri dönüş anahtarı */ guest: string; char: number; bow: number }
   | { k: 'quick' } | { k: 'create' } | { k: 'join'; code: string } | { k: 'leave' }
   | { k: 'start' } | { k: 'bot' } | { k: 'again' }
   | { k: 'aim'; y: number; p: number; d: number }

@@ -107,7 +107,7 @@ export class Online implements Mode {
   private sync(r: RoomView): void {
     const old = this.room;
     this.room = r;
-    if (old?.code !== r.code) site.setRoom(r.code);
+    if (old?.code !== r.code) site.setRoom(r.code, r.quick);
     if (old && r.phase === 'wait' && r.seats.filter(Boolean).length > old.seats.filter(Boolean).length) sfx.join();
     const m = r.match;
     if (r.phase === 'wait' || !m) { this.matchId = ''; this.lobby(); return; }

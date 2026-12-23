@@ -7,7 +7,10 @@ import { Bot } from './bot.ts';
 import type { Result } from './sporist.ts';
 
 export interface User {
-  id: string; name: string; char: number; bow: number;
+  id: string;
+  /** Sitedeki üye numarası, misafirde null */
+  user: number | null;
+  name: string; char: number; bow: number;
   room: Room | null;
   online: boolean;
   /** Koptuğu an (ms) */
@@ -186,7 +189,7 @@ export class Room {
     const bots = this.seats.some((s) => s?.bot);
     this.report({
       match: m.id, quick: this.quick, ranked: !bots, startedAt: m.startedAt, endedAt: now, winner: winner as 0 | 1,
-      sides: this.seats.map((s, i) => ({ id: s?.user?.id ?? null, name: s?.name ?? '', bot: !!s?.bot, score: m.total[i]!, rounds: m.wins[i]!, fled: i === fled })),
+      sides: this.seats.map((s, i) => ({ user: s?.user?.user ?? null, bot: !!s?.bot, rounds: m.wins[i]!, fled: i === fled })),
     });
   }
 

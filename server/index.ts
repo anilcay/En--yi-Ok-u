@@ -18,11 +18,11 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) { console.error('Geçer
 
 const PER_IP = 20, MAX_ALL = 2000, RATE = 40, BURST = 90, HELLO_MS = 8000;
 const reporter = new Reporter(env.RESULT_URL ?? '', SECRET, GAME, Number(env.RETRY_SCALE ?? 1));
-const hub = new Hub((r) => reporter.send(r), on(env.CHAT, true), DEV ? Number(env.SPEED ?? 1) : 1);
+const hub = new Hub((r) => reporter.send(r), DEV ? Number(env.SPEED ?? 1) : 1);
 const ips = new Map<string, number>();
 const ipOf = (q: IncomingMessage) => {
-  // Vekil sunucu kendi gördüğü adresi sona ekler; öndekileri istemci uydurabilir
-  const f = on(env.TRUST_PROXY, false) ? String(q.headers['x-forwarded-for'] ?? '').split(',').pop()!.trim() : '';
+  // Sitenin giriş kapısı oyuncunun adresini bu başlığa yazar, istemciden geleni siler
+  const f = on(env.TRUST_PROXY, false) ? String(q.headers['x-real-ip'] ?? '').trim() : '';
   return f || q.socket.remoteAddress || '?';
 };
 
@@ -58,7 +58,7 @@ wss.on('connection', (ws, q) => {
       const msg = m as Record<string, unknown>;
       if (user) { if (sockets.get(user) === ws) hub.message(user, msg, now); return; }
       if (msg.k !== 'hello') return;
-      const who = (SECRET && verifyTicket(msg.ticket, SECRET, GAME, now)) || (DEV && devTicket(msg.ticket)) || null;
+      const who = (SECRET && verifyTicket(msg.ticket, SECRET, GAME, msg.guest, now)) || (DEV && devTicket(msg.ticket)) || null;
       if (!who) { send({ k: 'error', code: 'kimlik', text: 'Kimlik doğrulanamadı.' }); ws.close(4003, 'kimlik geçersiz'); return; }
       clearTimeout(timer);
       const old = hub.users.get(who.id), before = old && sockets.get(old);

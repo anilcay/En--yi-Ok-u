@@ -1,74 +1,72 @@
-/**
- * Sporist sitesiyle konuşan TEK sunucu dosyası: oyuncu kimliğini doğrular, maç sonucunu bildirir.
- *
- * DİKKAT, VARSAYIM: Bu dosya yazılırken docs/mac-sunucusu.md elde yoktu. Kimliğin ve sonucun
- * biçimi aşağıdaki iki işlevde tahmindir. Belge gelince yalnızca `verifyTicket` ve `resultBody`
- * (ile `signature`) düzeltilir, oyunun geri kalanı değişmez. Bkz. docs/SPORIST-DEVIR.md
- */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+/** Sporist sitesiyle konuşan TEK sunucu dosyası: oyuncu kimliğini doğrular, maç sonucunu bildirir. Biçimler: Sporist/docs/mac-sunucusu.md */
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
-export interface Who { id: string; name: string }
+/** `id` oyun içindeki kimliktir ve rakibe de gider. `user` sitedeki üye numarasıdır, misafirde null. */
+export interface Who { id: string; user: number | null; name: string }
 export interface Result {
   match: string;
   quick: boolean;
+  /** İki taraf da gerçek oyuncuysa true */
   ranked: boolean;
   startedAt: number;
   endedAt: number;
-  /** İki taraf. Botun kimliği yoktur. */
-  sides: { id: string | null; name: string; bot: boolean; score: number; rounds: number; fled: boolean }[];
+  sides: { user: number | null; bot: boolean; rounds: number; fled: boolean }[];
   winner: 0 | 1;
 }
 
-const mac = (secret: string, s: string) => createHmac('sha256', secret).update(s).digest('base64url');
-
-/** VARSAYIM: base64url(JSON {id, name, game, exp}) + "." + HMAC-SHA256. `exp` saniye. */
-export function verifyTicket(raw: unknown, secret: string, game: string, now = Date.now()): Who | null {
+/**
+ * base64url(JSON {game, id, name, exp}) + "." + base64url(HMAC-SHA256). `exp` milisaniye.
+ * Misafirlerin numarası yoktur (id: null). Maça geri dönebilsinler diye oyunun sakladığı gizli `guest`
+ * anahtarıyla tanınırlar; kimlik olarak anahtarın özeti kullanılır, çünkü kimliği rakip de görür.
+ */
+export function verifyTicket(raw: unknown, secret: string, game: string, guest?: unknown, now = Date.now()): Who | null {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
   const [body, sig, extra] = raw.split('.');
   if (!body || !sig || extra !== undefined) return null;
-  const good = Buffer.from(mac(secret, body)), got = Buffer.from(sig);
+  const good = createHmac('sha256', secret).update(body).digest(), got = Buffer.from(sig, 'base64url');
   if (good.length !== got.length || !timingSafeEqual(good, got)) return null;
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Record<string, unknown>;
-    if (p.game !== game || typeof p.exp !== 'number' || p.exp * 1000 < now) return null;
-    return clean(p.id, p.name);
+    if (p.game !== game || typeof p.exp !== 'number' || p.exp <= now) return null;
+    if (p.id === null) {
+      const key = typeof guest === 'string' && /^[\w-]{16,64}$/.test(guest) ? guest : randomUUID();
+      return who(`m${createHash('sha256').update(key).digest('hex').slice(0, 24)}`, null, p.name);
+    }
+    return Number.isSafeInteger(p.id) && (p.id as number) > 0 ? who(`u${p.id as number}`, p.id as number, p.name) : null;
   } catch { return null; }
 }
 /** Yalnızca DEV=1 iken: "dev:<kimlik>:<ad>" */
 export function devTicket(raw: unknown): Who | null {
   if (typeof raw !== 'string') return null;
   const m = /^dev:([\w-]{1,40}):(.{1,40})$/u.exec(raw);
-  return m ? clean(m[1], m[2]) : null;
+  return m ? who(`d${m[1]}`, null, m[2]) : null;
 }
-function clean(id: unknown, name: unknown): Who | null {
-  if ((typeof id !== 'string' && typeof id !== 'number') || typeof name !== 'string') return null;
+function who(id: string, user: number | null, name: unknown): Who | null {
+  if (typeof name !== 'string') return null;
   const n = name.replace(/[\p{C}<>]/gu, '').trim().slice(0, 20);
-  return String(id) && n ? { id: String(id).slice(0, 64), name: n } : null;
+  return n ? { id, user, name: n } : null;
 }
 
-/** VARSAYIM: siteye giden gövde. `quick` ve `ranked` zorunlu alanlardır. */
-export function resultBody(game: string, r: Result): Record<string, unknown> {
+/** Siteye giden gövde. Botlar yazılmaz. */
+export function resultBody(game: string, r: Result) {
   return {
-    game, matchId: r.match, quick: r.quick, ranked: r.ranked,
-    startedAt: new Date(r.startedAt).toISOString(), endedAt: new Date(r.endedAt).toISOString(),
-    teams: r.sides.map((s, i) => ({
-      score: s.rounds, points: s.score, winner: i === r.winner,
-      players: [s.bot ? { bot: true, name: s.name } : { id: s.id, fled: s.fled }],
-    })),
+    game,
+    match: {
+      id: r.match, startedAt: r.startedAt, endedAt: r.endedAt, score: r.sides.map((s) => s.rounds), ranked: r.ranked, quick: r.quick,
+      players: r.sides.flatMap((s, team) => (s.bot ? [] : [{ user: s.user, team, won: team === r.winner, left: s.fled }])),
+    },
   };
 }
-export const signature = (secret: string, body: string) => mac(secret, body);
 
 const WAITS = [2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800]; // saniye
 /** Site cevap vermezse aynı maç kimliğiyle yeniden dener. */
 export class Reporter {
   constructor(private readonly url: string, private readonly secret: string, private readonly game: string, private readonly scale = 1) {}
   send(r: Result, attempt = 0): void {
-    if (!this.url) return;
-    const body = JSON.stringify(resultBody(this.game, r));
+    if (!this.url || !r.sides.some((s) => s.user)) return; // yalnız misafirlerin maçı bildirilmez
     fetch(this.url, {
-      method: 'POST', body, signal: AbortSignal.timeout(8000),
-      headers: { 'content-type': 'application/json', 'x-signature': signature(this.secret, body) },
+      method: 'POST', body: JSON.stringify(resultBody(this.game, r)), signal: AbortSignal.timeout(8000),
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${this.secret}` },
     }).then(async (res) => {
       await res.arrayBuffer().catch(() => {});
       if (res.ok) return;

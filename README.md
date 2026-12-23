@@ -15,7 +15,7 @@ npm run sporist
 
 Dosyalar `C:\Users\Win10\Desktop\Sporist` klasörüne konur. Başka yerdeyse: `npm run sporist -- "D:\Sporist"`. Sporist o bilgisayarda yoksa aynı düzende `teslim/` klasörü oluşur.
 
-**Önce [docs/SPORIST-DEVIR.md](docs/SPORIST-DEVIR.md) okunmalı:** site kimliği ve maç sonucunun biçimi tahminle yazıldı, gerçek belgeyle karşılaştırılması gerekiyor.
+Siteyle bağlantının ayrıntısı: [docs/SPORIST-DEVIR.md](docs/SPORIST-DEVIR.md)
 
 ## Atış barı
 

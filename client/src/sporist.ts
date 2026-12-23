@@ -1,21 +1,16 @@
-/**
- * Sporist sitesiyle konuşan TEK istemci dosyası. SDK yoksa (kendi klasöründe) deneme değerleriyle çalışır.
- *
- * DİKKAT, VARSAYIM: Bu dosya yazılırken sporist-sdk.js elde yoktu. ready, getTicket, getRoom, setRoom,
- * getServer, gameStart, gameOver, save ve load adları kural dosyasından alındı. Oyuncu adı ve davet
- * bağlantısının çağrı adları tahmindir (`player`, `inviteUrl`). Bkz. docs/SPORIST-DEVIR.md
- */
-type Fn = (...a: unknown[]) => unknown;
-const sdk = (window as unknown as { Sporist?: Record<string, unknown> }).Sporist;
-const call = async (names: string[], ...args: unknown[]): Promise<unknown> => {
-  for (const n of names) {
-    const f = sdk?.[n];
-    if (typeof f === 'function') { try { return await (f as Fn).apply(sdk, args); } catch (e) { console.warn(`Sporist.${n}`, e); return undefined; } }
-  }
-  return undefined;
-};
-export const onSite = !!sdk;
+/** Sporist sitesiyle konuşan TEK istemci dosyası. SDK (Sporist/public/sporist-sdk.js) yoksa deneme değerleriyle çalışır. */
+interface Sdk {
+  ready(): void; gameStart(): void; gameOver(): void; setRoom(code: string | null): void; save(data: unknown): void;
+  getUser(): Promise<{ name: string; guest: boolean }>; getTicket(): Promise<string | null>; getServer(): Promise<string>;
+  getRoom(): Promise<string | null>; getInviteLink(code: string): Promise<string>; load(): Promise<unknown>;
+}
+const sdk = (window as unknown as { Sporist?: Sdk }).Sporist;
 const KEY = 'en-iyi-okcu';
+const tab = {
+  get(k: string): string | null { try { return sessionStorage.getItem(`${KEY}-${k}`); } catch { return null; } },
+  set(k: string, v: string | null): void { try { if (v) sessionStorage.setItem(`${KEY}-${k}`, v); else sessionStorage.removeItem(`${KEY}-${k}`); } catch { /* gizli pencere */ } },
+};
+let guest = '';
 
 // --- SDK yokken kullanılan deneme kimliği: her sekme ayrı oyuncu olur
 function devId(): { id: string; name: string } {
@@ -23,40 +18,35 @@ function devId(): { id: string; name: string } {
   if (!v) { const n = Math.floor(Math.random() * 900 + 100); v = JSON.stringify({ id: `d${Date.now().toString(36)}${n}`, name: `Okçu ${n}` }); sessionStorage.setItem(`${KEY}-dev`, v); }
   return JSON.parse(v) as { id: string; name: string };
 }
-const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
-
 export const site = {
-  ready: () => void call(['ready']),
-  async ticket(): Promise<string | null> { return sdk ? text(await call(['getTicket'])) : `dev:${devId().id}:${devId().name}`; },
-  async name(): Promise<string> {
-    if (!sdk) return devId().name;
-    const p = await call(['getPlayer', 'getUser']);
-    return text(p) ?? text((p as { name?: unknown } | null)?.name) ?? 'Okçu';
-  },
-  async room(): Promise<string | null> { return sdk ? text(await call(['getRoom'])) : new URLSearchParams(location.hash.slice(1)).get('oda'); },
-  setRoom(code: string | null): void {
-    if (sdk) void call(['setRoom'], code);
-    else history.replaceState(null, '', code ? `#oda=${code}` : location.pathname + location.search);
+  ready: () => sdk?.ready(),
+  async ticket(): Promise<string | null> { return sdk ? sdk.getTicket() : `dev:${devId().id}:${devId().name}`; },
+  /** Misafirin üye numarası yoktur; bağlantısı kopunca maçına bu anahtarla döner. Sekme kapanınca silinir. */
+  guestKey(): string { guest ||= tab.get('misafir') ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); tab.set('misafir', guest); return guest; },
+  /** Davet kodu ya da sayfa yenilenmeden önce oynanan hızlı maç */
+  async room(): Promise<string | null> { return (sdk ? await sdk.getRoom() : new URLSearchParams(location.hash.slice(1)).get('oda')) || tab.get('hizli'); },
+  /** Hızlı maçın kodu siteye verilmez: site onu davet bağlantısı olarak gösterirdi */
+  setRoom(code: string | null, quick = false): void {
+    tab.set('hizli', quick ? code : null);
+    const shown = quick ? null : code;
+    if (sdk) sdk.setRoom(shown);
+    else history.replaceState(null, '', shown ? `#oda=${shown}` : location.pathname + location.search);
   },
   async server(): Promise<string> {
-    const s = sdk ? text(await call(['getServer'])) : null;
-    const u = new URL(s ?? '/ws', location.href);
+    const u = new URL(sdk ? await sdk.getServer() : '/ws', location.href);
     if (u.protocol.startsWith('http')) u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
     return u.href;
   },
-  async invite(code: string): Promise<string> {
-    if (!sdk) return `${location.origin}${location.pathname}#oda=${code}`;
-    return text(await call(['getInviteUrl', 'getInviteLink', 'inviteUrl'], code)) ?? '';
-  },
-  gameStart: () => void call(['gameStart']),
-  gameOver: () => void call(['gameOver']),
+  async invite(code: string): Promise<string> { return sdk ? sdk.getInviteLink(code) : `${location.origin}${location.pathname}#oda=${code}`; },
+  gameStart: () => sdk?.gameStart(),
+  gameOver: () => sdk?.gameOver(),
+  // Sitede kayıt yalnızca siteden okunur: aynı tarayıcıyı kullanan başka üyenin ilerlemesi karışmasın
   async load(): Promise<unknown> {
-    const v = await call(['load']);
-    if (v && typeof v === 'object') return v;
+    if (sdk) return sdk.load();
     try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
   },
   save(v: object): void {
-    void call(['save'], v);
+    if (sdk) { sdk.save(v); return; }
     try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* gizli pencere */ }
   },
 };

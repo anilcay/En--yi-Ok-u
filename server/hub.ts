@@ -11,11 +11,11 @@ const idx = (v: unknown, n: number) => (num(v) && Number.isInteger(v) && v >= 0 
 export class Hub {
   readonly users = new Map<string, User>();
   readonly rooms = new Map<string, Room>();
-  constructor(private readonly report: (r: Result) => void, private readonly chat = true, private readonly speed = 1) {}
+  constructor(private readonly report: (r: Result) => void, private readonly speed = 1) {}
 
   enter(who: Who, look: { char?: unknown; bow?: unknown }, send: (m: ToClient) => void, now: number): User {
     let u = this.users.get(who.id);
-    if (!u) { u = { id: who.id, name: who.name, char: 0, bow: 0, room: null, online: true, since: 0, send }; this.users.set(who.id, u); }
+    if (!u) { u = { id: who.id, user: who.user, name: who.name, char: 0, bow: 0, room: null, online: true, since: 0, send }; this.users.set(who.id, u); }
     u.send = send; u.online = true; u.name = who.name;
     u.char = idx(look.char, CHAR_COUNT); u.bow = idx(look.bow, BOW_COUNT);
     send({ k: 'welcome', id: u.id, name: u.name, now });
@@ -43,7 +43,8 @@ export class Hub {
         if (r?.code === code) { r.push(now); return; }
         const to = this.rooms.get(code);
         if (r) { if (r.playing) return; r.leave(u, now); }
-        if (!to) u.send({ k: 'error', code: 'yok', text: 'Bu oda artık yok.' });
+        // Hızlı maçta rakibi sistem seçer: kodla girilebilseydi anlaşarak sıralama puanı toplanırdı
+        if (!to || to.quick) u.send({ k: 'error', code: 'yok', text: 'Bu oda artık yok.' });
         else if (!to.join(u, now)) u.send({ k: 'error', code: 'dolu', text: 'Oda dolu.' });
         return;
       }
@@ -58,7 +59,7 @@ export class Hub {
         if (!r || !num(m.y) || !num(m.p) || !num(m.h) || !num(m.t)) return;
         if (!r.shot(r.seatOf(u), { yaw: m.y, pitch: m.p, held: m.h }, m.t, now)) u.send({ k: 'deny', n: num(m.n) ? m.n : -1 });
         return;
-      case 'emote': if (r && this.chat && num(m.i) && Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length) r.emote(u, m.i, now); return;
+      case 'emote': if (r && num(m.i) && Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length) r.emote(u, m.i, now); return;
       case 'ping': u.send({ k: 'pong', c: num(m.c) ? m.c : 0, now }); return;
     }
   }
