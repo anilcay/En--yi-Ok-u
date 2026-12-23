@@ -231,6 +231,7 @@ export class World {
       for (let i = 0; i < 8; i++) {
         const f = i / 7;
         const o = this.put('lantern', -10 + f * 20, z, 0.42, 0, 8.6 + z * -0.035 - Math.sin(f * Math.PI) * 1.5);
+        o.traverse((m) => { const k = m as THREE.Mesh; if (k.isMesh) k.material = (k.material as THREE.Material).type === 'MeshBasicMaterial' ? lampMat : k.material; });
         this.lamps.push(o);
       }
     }
@@ -271,5 +272,7 @@ export class World {
     });
   }
 }
+/** Süs fenerleri hedef fenerlerden ayrılsın diye soluk mordur */
+const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#8f9cff' });
 const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
 export { THEMES };

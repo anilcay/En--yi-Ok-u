@@ -64,6 +64,7 @@ export class Archer {
       this.bow.add(m);
       return m;
     });
+    this.bow.scale.setScalar(1.2);
     this.nocked = model('arrow');
     this.bow.add(this.nocked);
     this.body.add(this.bow);
@@ -139,11 +140,11 @@ export class Archer {
     if (aiming) {
       // Gövde yan döner: sol omuz hedefe bakar, gövde uzayında hedef yönü +X olur
       // (biraz da ekranın ortasına döner ki yay başın arkasında kalmasın)
-      k.yaw = -1.38 - this.yaw + this.side * 0.42;
-      k.hy = 1.2; k.hp = -this.pitch * 0.9 + 0.02; k.hr = 0.05 * pull;
+      k.yaw = -1.38 - this.yaw + this.side * 0.72;
+      k.hy = 1.35; k.hp = -this.pitch * 0.9 + 0.02; k.hr = 0.05 * pull;
       k.lean = -0.03 * pull; k.roll = this.pitch * 0.35;
       const up = this.pitch;
-      k.lh.set(S_L.x + Math.cos(up) * 0.29, S_L.y + 0.07 + Math.sin(up) * 0.29, 0.05);
+      k.lh.set(S_L.x + Math.cos(up) * 0.295, S_L.y + 0.05 + Math.sin(up) * 0.295, 0.05);
       const nock = 0.13 - pull * 0.36;
       k.rh.set(k.lh.x + Math.cos(up) * (nock - 0.2), k.lh.y + Math.sin(up) * (nock - 0.2), 0.05);
       if (this.recoil > 0) { k.rh.x -= this.recoil * 0.12; k.rh.y += this.recoil * 0.05; }
@@ -169,10 +170,11 @@ export class Archer {
     if (bowPos.length() > UPPER + LOWER) bowPos.setLength(UPPER + LOWER);
     bowPos.add(S_L);
     const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0.4, -0.25));
-    const aimQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, this.pitch, 'ZYX'));
+    const aimQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, this.pitch, 'ZYX'))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.5)); // yay hafif yatar, üst ucu başın yanından görünür
     bowQ.copy(rest).slerp(aimQ, w);
     this.bow.quaternion.copy(bowQ);
-    this.bow.position.copy(bowPos).add(V(0, 0, -0.2).applyQuaternion(bowQ));
+    this.bow.position.copy(bowPos).add(V(0, 0, -0.24).applyQuaternion(bowQ));
     const nz = 0.07 - (this.loaded && aiming ? pull * 0.36 : 0) + Math.sin(this.recoil * 40) * this.recoil * 0.05;
     this.strings.forEach((m, i) => {
       const tip = V(0, i ? 0.6 : -0.6, 0.07), nk = V(0, 0, nz), d = tip.clone().sub(nk);
