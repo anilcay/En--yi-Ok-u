@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "En iyi Okçu: tarayıcıda oynanan online 3 boyutlu piksel okçuluk oyunu",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",

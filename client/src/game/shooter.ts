@@ -26,6 +26,7 @@ export class Shooter {
   private readonly g: CanvasRenderingContext2D;
   private t = 0;
   private fresh = false;
+  private shown = true;
 
   constructor(private readonly stage: Stage, el: HTMLElement, private readonly sight: HTMLCanvasElement) {
     this.g = sight.getContext('2d')!;
@@ -109,14 +110,16 @@ export class Shooter {
 
   /** Nişan işareti ve uzaklık çizgileri */
   draw(): void {
-    const c = this.sight, g = this.g, dpr = devicePixelRatio || 1;
-    const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const c = this.sight, g = this.g, dpr = Math.min(2, devicePixelRatio || 1), show = this.enabled && this.stage.mode === 'aim';
+    if (show !== this.shown) { this.shown = show; c.style.display = show ? '' : 'none'; }
+    if (!show) return;
+    // Yalnızca ekranın ortasındaki küçük alan çizilir (14rem kare)
+    const u = (parseFloat(document.documentElement.style.fontSize) / 16) * dpr;
+    const w = Math.round(224 * u), h = w;
+    if (c.width !== w) { c.width = w; c.height = h; }
     g.clearRect(0, 0, w, h);
-    if (!this.enabled || this.stage.mode !== 'aim') return;
-    const u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 * dpr;
     const cx = w / 2, cy = h / 2, p = this.power, px = Math.max(1, Math.round(2 * u));
-    const f = h / 2 / Math.tan((this.stage.cam.fov * Math.PI) / 360);
+    const f = (innerHeight * dpr) / 2 / Math.tan((this.stage.cam.fov * Math.PI) / 360);
     const box = (x: number, y: number, bw: number, bh: number, col: string) => {
       g.fillStyle = '#3b2a4a'; g.fillRect(Math.round(x) - px, Math.round(y) - px, bw + px * 2, bh + px * 2);
       g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), bw, bh);

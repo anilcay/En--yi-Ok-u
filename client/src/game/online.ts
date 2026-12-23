@@ -143,7 +143,7 @@ export class Online implements Mode {
     if (this.view === sig) return;
     this.view = sig; this.key = ''; this.info = null; this.el = {};
     app.shooter.enabled = false;
-    st.setWorld(0); st.setTargets([]); st.placeOwl(false);
+    st.setWorld(0); st.setTargets([]); st.placeOwl(!r.quick);
     music('menu');
     if (r.quick) {
       st.clearArcher(1); st.setArcher(0, store.char, store.bow).set('idle'); st.setCam('menu', true);
@@ -154,9 +154,8 @@ export class Online implements Mode {
     this.dress(); st.setCam('versus', true); st.archers.forEach((a) => a?.set('wave'));
     const mine = r.owner === net.id, full = r.seats.every(Boolean), foe = r.seats[1 - this.me];
     app.show(
-      h('div', { class: 'panel', style: 'left:50%;top:.9rem;translate:-50% 0;width:27rem;gap:.55rem' },
-        h('div', { class: 'row' }, h('h2', { class: 'grow' }, r.title), btn('Çık', () => this.quit(), 'small')),
-        h('div', { class: 'row' }, h('div', { class: 'code grow' }, r.code), btn('Daveti kopyala', () => void this.copy(r.code), 'sky small'))),
+      h('div', { class: 'panel', style: 'left:50%;top:.7rem;translate:-50% 0;flex-direction:row;align-items:center;gap:1.1rem;padding:.5rem .9rem;white-space:nowrap' },
+        h('div', {}, r.title), h('div', { class: 'code' }, r.code), btn('Daveti kopyala', () => void this.copy(r.code), 'sky small'), btn('Çık', () => this.quit(), 'small')),
       h('div', { class: 'vs' }, h('div', { class: 'box tag l' }, r.seats[this.me]?.name ?? ''), foe ? h('div', { class: 'box tag rr' }, foe.name, foe.online ? '' : ' (koptu)') : h('div', { class: 'box tag rr muted' }, 'Arkadaşın bekleniyor…')),
       h('div', { class: 'row', style: 'left:50%;bottom:1rem;translate:-50% 0' },
         ...(mine ? [full ? btn('Maçı başlat', () => { sfx.go(); net.send({ k: 'start' }); }, 'pink') : btn('Bot ekle', () => { sfx.click(); net.send({ k: 'bot' }); })] : [h('div', { class: 'box' }, 'Oda sahibi başlatacak')])));

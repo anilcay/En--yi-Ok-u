@@ -16,7 +16,7 @@ const THEMES: Theme[] = [
   { sky: ['#5fb7f0', '#a8e0fb', '#ffeef0'], ground: ['#8fd47a', '#7fc96c', '#a3e08a'], lane: ['#ecd3a0', '#dfc28a'], sun: '#fff3dc', sunI: 2.3, amb: ['#dff1ff', '#d8c8b8'], ambI: 1.75, fog: [45, 150], drift: 'petal', night: false },
   { sky: ['#3fa2f0', '#8fd6ff', '#eefcd8'], ground: ['#9bdc6c', '#8acf5e', '#b7ea7e'], lane: ['#b7e58a', '#a6da78'], sun: '#fffbe0', sunI: 2.5, amb: ['#d8f0ff', '#cfe0a8'], ambI: 1.7, fog: [55, 170], drift: 'seed', night: false },
   { sky: ['#7fa9e8', '#bcd6f8', '#f6f4ff'], ground: ['#f4f8ff', '#e4edfb', '#ffffff'], lane: ['#d4e2f6', '#c6d8f0'], sun: '#fff0e8', sunI: 1.7, amb: ['#dce8ff', '#c8d4ee'], ambI: 1.75, fog: [40, 140], drift: 'snow', night: false },
-  { sky: ['#17153f', '#39276e', '#a04f8c'], ground: ['#3f6f63', '#386459', '#4a7d6c'], lane: ['#7d6a86', '#6f5d78'], sun: '#b9c4ff', sunI: 1.5, amb: ['#8f86d8', '#7a4f7a'], ambI: 1.7, fog: [45, 150], drift: 'firefly', night: true },
+  { sky: ['#17153f', '#39276e', '#a04f8c'], ground: ['#3f6f63', '#386459', '#4a7d6c'], lane: ['#7d6a86', '#6f5d78'], sun: '#f0dcff', sunI: 2.0, amb: ['#a79cf0', '#9a6a92'], ambI: 2.0, fog: [45, 150], drift: 'firefly', night: true },
 ];
 
 function pixelTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]): THREE.CanvasTexture {

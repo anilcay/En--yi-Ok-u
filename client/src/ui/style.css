@@ -5,7 +5,7 @@
 html, body { width: 100%; height: 100%; overflow: hidden; background: #2a1f38; overscroll-behavior: none; }
 body { font-family: 'Jersey 15', monospace; font-weight: 400; font-synthesis: none; color: var(--ink); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #game { position: fixed; left: 0; top: 0; image-rendering: pixelated; touch-action: none; }
-#sight { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#sight { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: 14rem; height: 14rem; pointer-events: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; font-size: 1.2rem; line-height: 1.2; }
 #ui > * { position: absolute; }
 button, .panel, .box, input, .live { pointer-events: auto; }
@@ -117,12 +117,12 @@ h2 { font-size: 1.8rem; font-weight: 700; }
 .vs .tag { position: absolute; bottom: 12%; min-width: 13rem; justify-content: center; font-size: 1.62rem; font-weight: 700; }
 .vs .tag.l { left: 14%; animation: inl .4s both; } .vs .tag.rr { right: 14%; animation: inr .4s both; }
 .vs b { position: absolute; left: 50%; top: 40%; translate: -50% -50%; font-size: 6rem; color: var(--sun); paint-order: stroke; -webkit-text-stroke: .6rem var(--ink); animation: slam .4s .2s both; }
-.code { font-size: 3.12rem; font-weight: 700; letter-spacing: .18em; color: var(--pink); text-align: center; }
+.code { font-size: 3.12rem; font-weight: 700; letter-spacing: .14em; color: var(--pink); text-align: center; line-height: 1; }
 input { font: inherit; font-size: 1.68rem; font-weight: 700; padding: .4rem .7rem; border: 0; background: #fff; color: var(--ink); width: 100%; box-shadow: inset 0 0 0 .2rem var(--ink); text-align: center; border-radius: 0; user-select: text; -webkit-user-select: text; }
 input[type=range] { box-shadow: none; padding: 0; background: none; accent-color: var(--pink); height: 1.8rem; }
 .toast { left: 50%; bottom: 5.4rem; translate: -50% 0; background: var(--ink); color: #fff; box-shadow: none; padding: .5rem .9rem; animation: rise .2s both; z-index: 5; }
 .net { left: 50%; top: 50%; translate: -50% -50%; z-index: 6; }
-.turn { inset: 0; background: #2a1f38; color: #fff; display: none; place-content: center; text-align: center; font-size: 1.68rem; pointer-events: auto; z-index: 9; }
+.turn { position: fixed; inset: 0; background: #2a1f38; color: #fff; display: none; place-content: center; text-align: center; font-size: 7vw; pointer-events: auto; z-index: 9; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(1rem); } }
 @keyframes fade { from { opacity: 0; } }

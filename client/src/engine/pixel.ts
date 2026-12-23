@@ -7,6 +7,9 @@ export class PixelRenderer {
   private readonly quad: THREE.Mesh;
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly mat: THREE.ShaderMaterial;
+  /** Gölge kaç karede bir yenilenir. Yavaş cihazda ana döngü artırır. */
+  shadowEvery = 2;
+  private frame = 0;
   w = 480;
   h = 270;
 
@@ -14,6 +17,7 @@ export class PixelRenderer {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.gl.setPixelRatio(1);
     this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.autoUpdate = false;
     this.gl.shadowMap.type = THREE.BasicShadowMap;
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; // dönüşümü aşağıdaki gölgelendirici yapar
     const depth = new THREE.DepthTexture(480, 270, THREE.UnsignedIntType);
@@ -63,6 +67,7 @@ export class PixelRenderer {
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, flash = 0): void {
     (this.mat.uniforms.nf!.value as THREE.Vector2).set(camera.near, camera.far);
     this.mat.uniforms.flash!.value = flash;
+    this.gl.shadowMap.needsUpdate = this.frame++ % this.shadowEvery === 0;
     this.gl.setRenderTarget(this.rt);
     this.gl.render(scene, camera);
     this.gl.setRenderTarget(null);

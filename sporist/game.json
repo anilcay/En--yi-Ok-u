@@ -1,0 +1,12 @@
+{
+  "title": "En iyi Okçu",
+  "sport": "okculuk",
+  "summary": "Sevimli piksel dünyada yayını ger, rüzgârı oku, rakibinden önce vur! 1'e 1 online düellolar ve 24 bölümlük macera.",
+  "players": { "min": 2, "max": 2 },
+  "controls": {
+    "desktop": "Fareyle nişan al, sol tuşa basılı tutup yayı ger, bırakınca ok fırlar. Klavyede ok tuşları ve boşluk da çalışır.",
+    "touch": "Parmağını basılı tutup sürükleyerek nişan al, bırakınca ok fırlar."
+  },
+  "winning": "Maç üç raunttur: hedef, balon kapışması ve gezgin hedef. İki raundu alan kazanır, eşitlikte tek altın ok atılır.",
+  "cover": "cover.webp"
+}

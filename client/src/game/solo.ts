@@ -24,6 +24,7 @@ export class Solo implements Mode {
   private overIn = 0;
   private paused = false;
   private lastTick = 0;
+  private shown = -1;
   private readonly wind = new WindBox();
   private readonly card = new HitCard();
   private readonly pops: Pops = app.pops();
@@ -148,8 +149,8 @@ export class Solo implements Mode {
       }
     }
     if (this.state === 'play' && l.goal === 'sure') {
-      this.hud();
       const left = Math.ceil(l.time - this.time);
+      if (left !== this.shown) { this.shown = left; this.hud(); }
       if (left <= 5 && left > 0 && left !== this.lastTick) { this.lastTick = left; sfx.tick(); }
       if (this.time >= l.time) { this.state = 'over'; this.overIn = 1.4; sfx.go(); sh.cancel(); }
     }

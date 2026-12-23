@@ -39,11 +39,14 @@ async function boot(): Promise<void> {
   const code = await site.room();
   // Davetle gelen ya da maç ortasında sayfayı yenileyen oyuncu doğrudan odaya girer
   if (code) Online.start('join', code.toUpperCase()); else Menu.open();
-  let last = performance.now();
+  let last = performance.now(), slow = 0;
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
+    // Kare süresi uzarsa gölgeler daha seyrek yenilenir
+    slow += ((dt > 0.024 ? 1 : 0) - slow) * 0.02;
+    px.shadowEvery = slow > 0.6 ? 6 : slow < 0.2 ? 2 : px.shadowEvery;
     app.mode?.update(dt);
     const m = app.mode!;
     app.shooter.update(m.scale === 0 ? 0 : dt);
