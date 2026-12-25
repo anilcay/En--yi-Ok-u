@@ -57,7 +57,7 @@ export class Menu implements Mode {
       h('div', { class: 'grid' }, ...LEVELS.filter((l) => l.world === w).map((l) => {
         const open = l.id <= cur;
         return btn([h('span', { class: 'no' }, open ? String((l.id % 6) + 1) : icon(IC.lock, '#b9a9c0', '#fff', 0.8)), h('span', { class: 'nm' }, l.name), stars(store.stars[l.id]!)],
-          () => { unlock(); sfx.click(); app.to(new Solo(l.id, (to) => Menu.open(to === 'levels' ? 'levels' : 'menu'))); }, `lv${l.id === cur ? ' next' : ''}`, { disabled: !open });
+          () => { unlock(); sfx.click(); app.to(() => new Solo(l.id, (to) => Menu.open(to === 'levels' ? 'levels' : 'menu'))); }, `lv${l.id === cur ? ' next' : ''}`, { disabled: !open });
       }))));
   }
 

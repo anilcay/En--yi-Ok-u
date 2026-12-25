@@ -19,7 +19,12 @@ export const app = {
   owlFace: null as unknown as HTMLCanvasElement,
   /** Ekrandaki arayüzü değiştirir */
   show(...kids: Node[]): void { this.ui.replaceChildren(...kids); },
-  to(m: Mode): void { if (this.mode !== m) { this.mode?.leave?.(); this.mode = m; } },
+  /** Kipi değiştirir. Kurulurken atışı açan kipler işlevle verilir: önce eskisi kapanır, sonra yenisi kurulur. */
+  to(next: Mode | (() => Mode)): void {
+    if (next === this.mode) return;
+    this.mode?.leave?.();
+    this.mode = typeof next === 'function' ? next() : next;
+  },
   toast(text: string, ms = 2200): void {
     document.querySelector('.toast')?.remove();
     const t = h('div', { class: 'box toast' }, text);

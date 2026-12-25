@@ -178,7 +178,7 @@ export class Solo implements Mode {
     const close = () => { shade.remove(); box.remove(); this.paused = false; };
     const shade = h('div', { class: 'shade' });
     const box = h('div', { class: 'panel center', style: 'width:17rem' }, h('h2', { style: 'text-align:center' }, 'Mola'),
-      btn('Devam', () => { sfx.click(); close(); }, 'mint'), btn('Baştan başla', () => { sfx.click(); app.to(new Solo(this.l.id, this.exit)); }), btn('Bölümler', () => { sfx.back(); this.exit('levels'); }));
+      btn('Devam', () => { sfx.click(); close(); }, 'mint'), btn('Baştan başla', () => { sfx.click(); app.to(() => new Solo(this.l.id, this.exit)); }), btn('Bölümler', () => { sfx.back(); this.exit('levels'); }));
     app.ui.append(shade, box);
   }
 
@@ -205,8 +205,8 @@ export class Solo implements Mode {
       ...(this.greens ? [h('div', { style: 'color:var(--mint-d)' }, `${this.greens} yeşil atış`)] : []),
       ...(n < 3 ? [h('div', { class: 'muted' }, l.goal === 'temizle' ? (n ? `3 yıldız için ${l.stars[2]} ok artır` : 'Hepsini vurman gerek') : `${n + 1} yıldız için ${l.stars[n]} puan`)] : []),
       ...unlocked.map((u) => h('div', { class: 'box', style: 'justify-content:center;background:#ffeaa8' }, icon(IC.bow, '#ff5d86', '#fff'), `Açıldı: ${u}`)),
-      ...(has ? [btn('Sonraki bölüm', () => { sfx.click(); app.to(new Solo(l.id + 1, this.exit)); }, 'pink')] : []),
-      h('div', { class: 'row' }, btn([icon(IC.retry), 'Tekrar'], () => { sfx.click(); app.to(new Solo(l.id, this.exit)); }, `grow${n ? '' : ' pink'}`), btn('Bölümler', () => { sfx.back(); this.exit('levels'); }, 'grow'))));
+      ...(has ? [btn('Sonraki bölüm', () => { sfx.click(); app.to(() => new Solo(l.id + 1, this.exit)); }, 'pink')] : []),
+      h('div', { class: 'row' }, btn([icon(IC.retry), 'Tekrar'], () => { sfx.click(); app.to(() => new Solo(l.id, this.exit)); }, `grow${n ? '' : ' pink'}`), btn('Bölümler', () => { sfx.back(); this.exit('levels'); }, 'grow'))));
     for (let i = 0; i < 3; i++) setTimeout(() => {
       row.append(icon(IC.star, i < n ? '#ffc21f' : '#dccfc6'));
       if (i < n) { row.lastElementChild!.classList.add('on'); sfx.star(i); if (i === 2) st.bursts.confetti(me.root.position.clone().add(new Vector3(0.4, 1.4, 0.6))); }
